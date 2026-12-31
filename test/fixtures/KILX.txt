@@ -1,0 +1,61 @@
+746 
+WWUS53 KILX 110334
+SVSILX
+
+Severe Weather Statement
+National Weather Service Lincoln IL
+934 PM CST Fri Dec 10 2021
+
+ILC173-110415-
+/O.CON.KILX.TO.W.0051.000000T0000Z-211211T0415Z/
+Shelby-
+934 PM CST Fri Dec 10 2021
+
+...A TORNADO WARNING REMAINS IN EFFECT UNTIL 1015 PM CST FOR SOUTHERN
+SHELBY COUNTY...
+        
+At 934 PM CST, a confirmed large and extremely dangerous tornado was
+located over Cowden, or 11 miles southwest of Shelbyville, moving
+northeast at 60 mph.
+
+This is a PARTICULARLY DANGEROUS SITUATION. TAKE COVER NOW!
+
+HAZARD...Damaging tornado.
+
+SOURCE...Radar confirmed tornado.
+
+IMPACT...You are in a life-threatening situation. Flying debris may 
+         be deadly to those caught without shelter. Mobile homes 
+         will be destroyed. Considerable damage to homes, 
+         businesses, and vehicles is likely and complete destruction 
+         is possible.
+
+The tornado will be near...
+  Shelbyville around 940 PM CST.
+
+Other locations in the path of this tornadic thunderstorm include
+Stewardson and Windsor.
+
+PRECAUTIONARY/PREPAREDNESS ACTIONS...
+
+To repeat, a large, extremely dangerous and potentially deadly
+tornado is on the ground. To protect your life, TAKE COVER NOW! Move
+to a basement or an interior room on the lowest floor of a sturdy
+building. Avoid windows. If you are outdoors, in a mobile home, or in
+a vehicle, move to the closest substantial shelter and protect
+yourself from flying debris.
+
+&&
+
+LAT...LON 3925 8901 3934 8901 3949 8860 3947 8858
+      3945 8858 3945 8848 3925 8848 3921 8862
+      3921 8895
+TIME...MOT...LOC 0334Z 241DEG 54KT 3926 8889 
+
+TORNADO...OBSERVED
+TORNADO DAMAGE THREAT...CONSIDERABLE
+MAX HAIL SIZE...1.00 IN
+
+$$
+
+Shimon

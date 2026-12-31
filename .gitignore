@@ -1,0 +1,21 @@
+node_modules
+dist
+.DS_Store
+*.log
+.env*
+.claude/
+deploy/local.env
+# Storm report downloads, not used by the app
+/bmx.json
+/dgx.json
+/dmx.json
+/ewx.json
+/ffc.json
+/ftg.json
+/fws.json
+/ict.json
+/iln.json
+/ilx.json
+/lsx.json
+/lzk.json
+/oax.json

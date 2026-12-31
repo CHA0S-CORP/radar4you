@@ -1,0 +1,105 @@
+/* Radar4You components. Every value comes from tokens.css. */
+.cr-btn, .cr-icon { font: 500 14px/1 var(--font-ui); color: var(--cloud); background: var(--raised); border: 0; border-radius: var(--radius-md); min-height: 32px; padding: 0 var(--space-3); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.cr-icon { width: 32px; padding: 0; flex: none; }
+.cr-btn:hover, .cr-icon:hover { background: var(--line); }
+.cr-btn[aria-pressed="true"], .cr-icon[aria-pressed="true"], .cr-btn.primary { background: var(--ember); color: var(--ember-ink); }
+.cr-btn.quiet, .cr-icon.quiet { background: none; } .cr-btn.quiet:hover, .cr-icon.quiet:hover { background: var(--raised); }
+.cr-btn:disabled, .cr-icon:disabled { opacity: 0.45; cursor: default; }
+.cr-btn svg, .cr-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+:where(button, input, select, a, summary, [tabindex]):focus-visible { outline: 2px solid var(--hail); outline-offset: 2px; }
+
+.cr-seg { display: inline-flex; background: var(--night); border-radius: var(--radius-md); padding: 2px; }
+.cr-seg button { font: 500 13px/1 var(--font-ui); color: var(--mist); background: none; border: 0; min-height: 28px; padding: 0 var(--space-3); border-radius: 5px; cursor: pointer; }
+.cr-seg button:hover { color: var(--cloud); } .cr-seg button[aria-pressed="true"] { background: var(--ember); color: var(--ember-ink); }
+
+.cr-input { font: 500 14px/1.2 var(--font-ui); color: var(--cloud); background: var(--night); border: 1px solid var(--edge); border-radius: var(--radius-md); min-height: 32px; padding: 0 10px; min-width: 0; color-scheme: dark; }
+.cr-input::placeholder { color: var(--mist); }
+.cr-switch { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-3); min-height: 34px; cursor: pointer; }
+.cr-switch small { display: block; color: var(--mist); font-size: 12.5px; }
+.cr-switch input { appearance: none; margin: 0; width: 34px; height: 18px; border-radius: 9px; background: var(--night); border: 1px solid var(--edge); position: relative; cursor: pointer; }
+.cr-switch input::after { content: ""; position: absolute; width: 12px; height: 12px; border-radius: 50%; top: 2px; left: 2px; background: var(--mist); transition: translate 0.12s; }
+.cr-switch input:checked { background: var(--ember); border-color: var(--ember); } .cr-switch input:checked::after { translate: 16px 0; background: var(--ember-ink); }
+.cr-range { appearance: none; background: none; height: 20px; width: 100%; margin: 0; cursor: pointer; }
+.cr-range::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--edge); } .cr-range::-moz-range-track { height: 3px; border-radius: 2px; background: var(--edge); }
+.cr-range::-webkit-slider-thumb { appearance: none; width: 10px; height: 18px; margin-top: -7.5px; border-radius: var(--radius-sm); background: var(--ember); } .cr-range::-moz-range-thumb { width: 10px; height: 18px; border: 0; border-radius: var(--radius-sm); background: var(--ember); }
+
+.cr-products { display: grid; gap: 1px; } .cr-products h2 { font: 500 12.5px/1 var(--font-ui); color: var(--mist); margin: 10px 8px 4px; }
+.cr-products button { display: flex; justify-content: space-between; align-items: center; font: 500 14.5px/1 var(--font-ui); color: var(--cloud); text-align: left; background: none; border: 0; border-radius: var(--radius-sm); min-height: 27px; padding: 0 8px; cursor: pointer; }
+.cr-products button:hover { background: var(--raised); } .cr-products button[aria-pressed="true"] { background: var(--ember); color: var(--ember-ink); }
+.cr-products button i { width: 34px; height: 7px; border-radius: 2px; flex: none; } .cr-products button:disabled { opacity: 0.4; cursor: default; }
+
+.cr-readout { font-family: var(--font-readout); font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 6px; }
+.cr-readout b { font-weight: 600; font-size: 30px; line-height: 1; } .cr-readout span { font-size: 15px; color: var(--mist); }
+
+.cr-table { width: 100%; border-collapse: separate; border-spacing: 0; font: 500 14px/1.2 var(--font-ui); font-variant-numeric: tabular-nums; }
+.cr-table th { font-weight: 500; font-size: 12.5px; color: var(--mist); text-align: right; padding: 4px 5px; } .cr-table td { text-align: right; padding: 7px 5px; }
+.cr-table :is(th, td):first-child { text-align: left; padding-left: 10px; } .cr-table :is(th, td):last-child { padding-right: 10px; }
+.cr-table tbody tr { cursor: pointer; } .cr-table tbody tr:hover { background: var(--raised); } .cr-table tbody tr[aria-current="true"] { background: var(--ember); color: var(--ember-ink); }
+.cr-hot { background: var(--severe); color: var(--night); border-radius: var(--radius-sm); padding: 1px 4px; } .cr-hot.max { background: var(--tornado); }
+
+.cr-note { background: var(--raised); border-radius: var(--radius-md); padding: 10px 12px; font: 500 14px/1.4 var(--font-ui); color: var(--cloud); box-shadow: var(--shadow-float); }
+.cr-kbd { font: 500 12.5px/1 var(--font-ui); background: var(--night); border-radius: var(--radius-sm); padding: 4px 7px; color: var(--cloud); }
+
+/* Radar-specific pieces */
+.beam { fill: none; stroke: var(--edge); stroke-width: 1; } .beam.on { stroke: var(--ember); stroke-width: 2; } .beamhit { fill: none; stroke: transparent; stroke-width: 7; cursor: pointer; } .beamhit:hover + .beam { stroke: var(--cloud); }
+.passes { display: flex; gap: 3px; flex-wrap: wrap; } .passes button { font: 500 12px/1 var(--font-ui); min-height: 24px; padding: 0 6px; border: 0; border-radius: var(--radius-sm); background: var(--raised); color: var(--cloud); cursor: pointer; } .passes button[aria-pressed="true"] { background: var(--ember); color: var(--ember-ink); }
+.legend { position: absolute; left: 12px; bottom: 26px; z-index: 3; width: min(320px, 60%); pointer-events: none; } .legend canvas { width: 100%; height: 9px; border-radius: 2px; display: block; } .legend div { position: relative; height: 15px; font-size: 12px; font-variant-numeric: tabular-nums; background: rgb(20 23 38 / 0.72); border-radius: 0 0 var(--radius-sm) var(--radius-sm); } .legend div span { white-space: nowrap; position: absolute; translate: -50%; } .legend u { position: absolute; top: -4px; width: 3px; height: 17px; background: var(--cloud); border-radius: 1px; translate: -50%; box-shadow: 0 0 0 1px var(--night); }
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(6px, 1fr); gap: 2px; height: 34px; } .strip button { position: relative; border: 0; background: var(--night); border-radius: var(--radius-sm); cursor: pointer; padding: 0; } .strip button:hover::after { box-shadow: inset 0 0 0 1px var(--edge); } .strip button i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: inherit; background: var(--line); } .strip button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; } .strip button.live::after { box-shadow: inset 0 2px 0 var(--hail); } .strip button[aria-current="true"] { background: #4a3a45; } .strip button[aria-current="true"]::after { box-shadow: inset 0 0 0 2px var(--ember); } .strip button[aria-current="true"] i { background: #80574f; } .strip button span { position: absolute; inset: 0; z-index: 1; pointer-events: none; display: flex; align-items: center; justify-content: center; gap: 7px; font: 500 12.5px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--cloud); white-space: nowrap; } .strip button b { font-weight: 600; } .strip button.failed { background: repeating-linear-gradient(45deg, var(--night) 0 5px, var(--raised) 5px 7px); } .strip button u { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--hail); }
+
+/* Guidance: a dotted underline means "click for an explanation" */
+.cr-term { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: inherit; cursor: help; text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); } .cr-term:hover { color: var(--ember); }
+.cr-info, .cr-card, .cr-welcome { background: var(--panel); color: var(--cloud); border-radius: var(--radius-lg); box-shadow: var(--shadow-float); font: 500 14px/1.45 var(--font-ui); }
+.cr-info { position: fixed; z-index: 60; width: 300px; max-width: calc(100vw - 16px); padding: 12px 14px; } .cr-info b { font-weight: 600; font-size: 15.5px; } .cr-info p { margin-top: 3px; }
+.cr-card { position: absolute; z-index: 7; width: 252px; padding: 8px 8px 12px 14px; } .cr-card header { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .cr-card header b { font-weight: 600; font-size: 15.5px; line-height: 1.25; } .cr-card p { white-space: pre-line; max-height: 190px; overflow: auto; overflow-wrap: anywhere; padding-right: 6px; } .cr-card > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px; } .cr-card > div:empty { display: none; }
+.cr-welcome { position: absolute; z-index: 8; left: 12px; bottom: 74px; width: 318px; max-width: calc(100% - 24px); padding: 10px 10px 14px 16px; } .cr-welcome header { display: flex; justify-content: space-between; align-items: center; } .cr-welcome ul { margin: 4px 0 12px; padding: 0 0 0 17px; display: grid; gap: 5px; } .cr-welcome li::marker { color: var(--ember); } .cr-welcome > div { display: flex; gap: 6px; flex-wrap: wrap; }
+/* The storm that turns while something loads */
+.cr-storm { width: 1.35em; height: 1.35em; margin-right: 0.4em; vertical-align: -0.32em; fill: none; stroke-linecap: round; stroke-linejoin: round; animation: cr-storm 1.5s linear infinite; flex: none; } .cr-storm.big { width: 46px; height: 46px; margin: 0; vertical-align: middle; } @keyframes cr-storm { to { transform: rotate(-360deg); } }
+@media (prefers-reduced-motion: reduce) { .cr-storm { animation: cr-storm-calm 2.4s ease-in-out infinite alternate; } @keyframes cr-storm-calm { from { opacity: 0.55; } } }
+
+/* The warning list and an opened warning. Values come from tokens.css; the color of a hazard is set where it is used. */
+.cr-hazicon, .cr-hazarrow { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.cr-hazshape { width: 44px; height: 44px; flex: none; display: grid; place-items: center; background: var(--night); border-radius: var(--radius-md); }
+.cr-hazflags { display: flex; flex-wrap: wrap; gap: 4px; } .cr-hazflags b { font-weight: 600; font-size: 13px; line-height: 1.2; color: var(--night); border-radius: var(--radius-sm); padding: 3px 7px; }
+
+.cr-warngroup, .cr-warnhere { margin-top: 14px; } .cr-warngroup ul, .cr-warnhere ul, .cr-warnloose ul { list-style: none; margin: 0; padding: 0; }
+.cr-warngroup h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 12px 4px; font: 600 16px/1.25 var(--font-ui); color: var(--cloud); } .cr-warngroup .count { margin-left: auto; color: var(--mist); font-weight: 500; font-size: 14px; font-variant-numeric: tabular-nums; }
+.cr-warnitem.open { background: var(--raised); margin: 4px 0 10px; }
+
+.cr-warnrow { display: grid; position: relative; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 11px; align-content: start; align-items: start; width: 100%; min-height: 62px; padding: 9px 12px 9px 67px; border: 0; background: none; color: var(--cloud); text-align: left; font: 500 14.5px/1.3 var(--font-ui); cursor: pointer; overflow-wrap: anywhere; }
+.cr-warnrow:hover, .cr-warnitem.open .cr-warnrow { background: var(--raised); } .cr-warnrow .cr-hazshape { position: absolute; left: 12px; top: 9px; }
+.cr-warnrow .what { display: grid; } .cr-warnrow .what span { font-weight: 500; } .cr-warnrow strong, .cr-warnrow .what .name { font-weight: 600; font-size: 15.5px; line-height: 1.25; }
+.cr-warnrow .till { text-align: right; display: grid; font-variant-numeric: tabular-nums; white-space: nowrap; } .cr-warnrow .till b { font-weight: 600; } .cr-warnrow small { font-size: 13px; color: var(--mist); }
+.cr-warnrow .extra { grid-column: 1 / -1; display: grid; } .cr-warnrow .cr-hazflags { grid-column: 1 / -1; margin-top: 3px; }
+.cr-warnrow.worst { color: var(--night); } .cr-warnrow.worst small { color: inherit; } .cr-warnrow.worst .cr-hazshape { background: none; box-shadow: inset 0 0 0 1.5px var(--night); } .cr-warnrow.worst .cr-hazflags b { background: var(--night) !important; color: var(--cloud); } .cr-warnrow.worst:hover { filter: brightness(1.08); }
+
+.side .cr-btn.wide { width: calc(100% - 24px); margin: 4px 12px 0; }
+.cr-warnkinds { display: flex; flex-wrap: wrap; gap: 5px; padding: 10px 12px 0; }
+.cr-warnkinds button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 9px 0 7px; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--raised); color: var(--cloud); font: 500 14px/1 var(--font-ui); cursor: pointer; } .cr-warnkinds b { font-weight: 600; font-variant-numeric: tabular-nums; } .cr-warnkinds button:hover { background: var(--line); }
+.cr-warnkinds button[aria-pressed="false"] { background: none; border: 1px dashed var(--edge); color: var(--mist); } .cr-warnkinds button[aria-pressed="false"] span { text-decoration: line-through; } .cr-warnkinds button[aria-pressed="false"] svg { color: inherit !important; }
+.cr-warnhid, .cr-warnwhen, .cr-warnme { padding: 8px 12px 0; margin: 0; color: var(--mist); font-size: 14px; line-height: 1.4; } .cr-warnwhen { padding-top: 0; }
+.cr-warnme { display: flex; gap: 8px; align-items: flex-start; padding-top: 2px; } .cr-warnme svg, .cr-warncard .mine svg, .cr-warnnote svg, .cr-warnhere .banner svg, .cr-warnempty svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.cr-warnnote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 12px 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--raised); line-height: 1.4; } .cr-warnnote p { margin: 0; flex: 1 1 180px; } .cr-warnnote b { font-weight: 600; }
+.cr-warnnote.loud { background: var(--severe); color: var(--night); } .cr-warnnote.loud .cr-btn { background: var(--night); }
+.cr-warnhere { margin: 2px 0 14px; } .cr-warnhere .banner { display: flex; gap: 10px; padding: 11px 12px; color: var(--night); } .cr-warnhere .banner p { margin: 0; display: grid; gap: 1px; line-height: 1.35; } .cr-warnhere .banner b { font-weight: 600; font-size: 17px; line-height: 1.25; } .cr-warnhere ul { background: color-mix(in srgb, var(--raised) 45%, var(--panel)); }
+.cr-warnempty { display: grid; justify-items: start; gap: 10px; margin: 18px 12px; padding: 18px 16px; border-radius: var(--radius-md); background: var(--night); color: var(--mist); line-height: 1.4; } .cr-warnempty p { margin: 0; } .cr-warnempty b { display: block; color: var(--cloud); font-weight: 600; font-size: 16px; } .cr-warnempty svg { width: 26px; height: 26px; }
+.cr-warnloose { margin-top: 14px; } .cr-warnloose summary, .cr-warncard summary { cursor: pointer; padding: 8px 12px; color: var(--cloud); } .cr-warnfoot { padding: 16px 12px 4px; display: grid; gap: 8px; color: var(--mist); font-size: 13px; line-height: 1.4; } .cr-warnfoot p { margin: 0; } .cr-warnfoot a, .cr-warncard a { color: var(--ember); text-underline-offset: 2px; }
+
+/* An opened warning, in the order someone in its path needs it */
+.cr-warncard { display: grid; gap: 14px; padding: 6px 12px 16px; font: 500 15px/1.45 var(--font-ui); overflow-wrap: anywhere; } .cr-warncard > * { min-width: 0; } .cr-warncard p { margin: 0; max-width: 68ch; } .cr-warncard p + p { margin-top: 8px; }
+.cr-warncard .dim { font-size: 13.5px; } .cr-warncard b { font-weight: 600; }
+.cr-warncard .alert { color: var(--night); font-weight: 600; font-size: 18px; line-height: 1.3; padding: 11px 12px; max-width: none; margin: -8px -12px 0; } .cr-warnitem.open .cr-warnrow:not(.worst) + .cr-warncard .alert { margin: 0; border-radius: var(--radius-sm); }
+.cr-warncard .lead { font-size: 17px; line-height: 1.35; } .cr-warncard .mine { display: flex; gap: 8px; align-items: flex-start; color: var(--mist); } .cr-warncard .mine.in { color: var(--night); background: var(--cloud); font-weight: 600; padding: 8px 10px; border-radius: var(--radius-sm); max-width: none; }
+.cr-warncard .span > p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin: 0; max-width: none; font-variant-numeric: tabular-nums; } .cr-warncard .span > p:first-child { align-items: baseline; } .cr-warncard .span > p:first-child b { font: 600 27px/1.1 var(--font-readout); } .cr-warncard .span > p:first-child span { font-size: 16px; font-weight: 600; } .cr-warncard .span .told { margin-top: 4px; }
+.cr-warncard .life { display: flex; align-items: center; height: 14px; } .cr-warncard .life i { height: 3px; border-radius: 2px 0 0 2px; background: var(--edge); } .cr-warncard .life u { flex: 1; min-width: 8px; height: 10px; border-radius: 2px; }
+.cr-warncard h4, .cr-warncard h5 { margin: 0 0 3px; font: 500 13.5px/1.3 var(--font-ui); color: var(--mist); }
+.cr-warncard .todo { background: var(--night); border-radius: var(--radius-md); padding: 11px 13px 13px; } .cr-warncard .todo h4 { font-weight: 600; font-size: 16px; color: var(--cloud); margin-bottom: 5px; } .cr-warncard .todo p { font-size: 15.5px; }
+.cr-warncard .threats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 5px; margin: 0; } .cr-warncard .threats div { background: color-mix(in srgb, var(--night) 55%, var(--raised)); border-radius: var(--radius-sm); padding: 7px 10px 8px; } .cr-warncard dt { font-size: 13px; color: var(--mist); } .cr-warncard dd { margin: 0; font-weight: 600; font-size: 17px; line-height: 1.25; display: flex; align-items: center; gap: 6px; } .cr-warncard .threats .strong, .cr-warncard .threats .strong dt { color: var(--night); }
+.cr-warncard .places { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 0 14px; } .cr-warncard .places li { padding: 4px 0; border-bottom: 1px solid var(--line); line-height: 1.3; } .cr-warncard .places.wide { grid-template-columns: 1fr; } .cr-warncard .places.wide li:last-child { border: 0; } .cr-warncard .places li:only-child { grid-column: 1 / -1; border: 0; padding: 0; } .cr-btn.small { margin-top: 8px; }
+.cr-warncard .soon { list-style: none; margin: 0; padding: 0; } .cr-warncard .soon li { display: grid; grid-template-columns: max-content 1fr; gap: 12px; padding: 4px 0; } .cr-warncard .soon b { font-variant-numeric: tabular-nums; }
+.cr-warncard summary { padding: 4px 0; } .cr-warncard .rest > div { margin-top: 8px; } .cr-warncard .rest .headline { font-weight: 600; margin-top: 14px; } .cr-warncard .notes { color: var(--mist); font-size: 14px; }
+.cr-warncard .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; } .cr-warncard .cr-btn { background: var(--line); min-height: 34px; white-space: normal; } .cr-warncard .cr-btn:hover:not(:disabled) { background: var(--edge); color: var(--night); }
+.cr-warncard pre { margin: 0; max-height: 340px; overflow: auto; background: var(--night); border-radius: var(--radius-md); padding: 11px; font: 500 14px/1.45 var(--font-ui); white-space: pre-wrap; }
+
+@media (pointer: coarse) { .cr-warnrow { padding-block: 12px; } .cr-warnrow .cr-hazshape { top: 12px; } .cr-warnkinds { gap: 8px; } .cr-warnkinds button, .cr-warncard .cr-btn, .cr-warnhid .cr-btn, .cr-warnnote .cr-btn, .cr-warnempty .cr-btn, .side .cr-btn.wide { min-height: 44px; } .cr-warnloose summary, .cr-warncard summary { padding-block: 11px; } .cr-warnfoot { font-size: 14px; } }
+@media (forced-colors: active) { .cr-hazflags b, .cr-warnrow.worst, .cr-warnhere .banner, .cr-warncard .alert, .cr-warncard .threats .strong { border: 2px solid; } .cr-warncard .life u { background: Highlight !important; forced-color-adjust: none; } }

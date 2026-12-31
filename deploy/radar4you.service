@@ -1,0 +1,29 @@
+[Unit]
+Description=Radar4You
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/radar4you/current/server/serve.mjs
+Environment=HOST=0.0.0.0 PORT=8080 NODE_ENV=production
+DynamicUser=yes
+# Warnings when the page is closed. Off unless push.env, made by hand on the server, sets it up. See server/push.mjs
+EnvironmentFile=-/etc/radar4you/push.env
+StateDirectory=radar4you
+StateDirectoryMode=0700
+UMask=0077
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=384M
+TasksMax=64
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

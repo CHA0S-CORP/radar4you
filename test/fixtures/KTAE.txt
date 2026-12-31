@@ -1,0 +1,77 @@
+205 
+WWUS52 KTAE 232038
+SVSTAE
+
+Severe Weather Statement
+National Weather Service Tallahassee FL
+338 PM EST Wed Dec 23 2026
+
+GAC027-232048-
+/O.CAN.KTAE.TO.W.0078.000000T0000Z-261223T2100Z/
+Brooks GA-
+338 PM EST Wed Dec 23 2026
+
+...TORNADO WARNING IS CANCELLED FOR NORTHWESTERN BROOKS COUNTY...
+
+The storm which prompted the warning has moved out of the area.
+Therefore, the warning has been cancelled. However, gusty winds and
+heavy rain are still possible with this thunderstorm.
+
+A Tornado Watch remains in effect until 700 PM EST Wednesday for a
+portion of south central Georgia.
+
+&&
+
+LAT...LON 3109 8357 3119 8359 3134 8335 3117 8312
+      3105 8352 3105 8355 3106 8355 3106 8356
+      3107 8357
+TIME...MOT...LOC 2021Z 244DEG 38KT 3109 8362
+
+$$
+
+
+GAC019-071-075-232100-
+/O.CON.KTAE.TO.W.0078.000000T0000Z-261223T2100Z/
+Berrien GA-Colquitt GA-Cook GA-
+338 PM EST Wed Dec 23 2026
+
+...TORNADO WARNING REMAINS IN EFFECT UNTIL 4 PM EST FOR CENTRAL
+BERRIEN, EAST CENTRAL COLQUITT AND COOK COUNTIES...
+
+At 338 PM EST, a severe thunderstorm capable of producing a tornado
+was located over Sparks, or over Adel, moving northeast at 45 mph.
+
+HAZARD...Tornado.
+
+SOURCE...Radar indicated rotation.
+
+IMPACT...Flying debris will be dangerous to those caught without
+         shelter. Mobile homes will be damaged or destroyed. Damage
+         to roofs, windows and vehicles will occur. Tree damage is
+         likely.
+
+Locations impacted include...
+  Adel, Nashville, Sparks, Lenox, Ellenton, Massee, Laconte, Cottle,
+  Barneyville, Cook Co A/P, Wagon Wheel, Flat Ford, Pine Valley,
+  Greggs, Reed Bingham State Park and Berrien Co A/P.
+
+PRECAUTIONARY/PREPAREDNESS ACTIONS...
+
+Move to an interior room on the lowest floor of a well-built building
+away from windows. If you are outdoors, in a mobile home, or in a
+vehicle, move to the closest substantial shelter and protect yourself
+from flying debris.
+
+&&
+
+LAT...LON 3109 8357 3119 8359 3134 8335 3117 8312
+      3105 8352 3105 8355 3106 8355 3106 8356
+      3107 8357
+TIME...MOT...LOC 2021Z 244DEG 38KT 3109 8362
+
+TORNADO...RADAR INDICATED
+MAX HAIL SIZE...0.00 IN
+
+$$
+
+IG3

@@ -1,0 +1,27 @@
+/* Chase mode: read at arm's length in a moving car. Few things, large, high contrast. Official warnings are solid blocks; estimates are plain. */
+.chase { position: fixed; z-index: 40; inset: 0 0 0 auto; width: min(480px, 100vw); overflow: auto; overscroll-behavior: contain; box-sizing: border-box; display: grid; align-content: start; gap: var(--space-3); background: var(--night); color: var(--cloud); font: 500 18px/1.35 var(--font-ui); box-shadow: var(--shadow-float); padding: calc(var(--space-2) + env(safe-area-inset-top)) calc(var(--space-3) + env(safe-area-inset-right)) calc(var(--space-6) + env(safe-area-inset-bottom)) calc(var(--space-3) + env(safe-area-inset-left)); }
+.chase:focus { outline: none; } .chase :is(p, h2, ol) { margin: 0; } .chase small { font-size: 15px; font-weight: 500; }
+.chase > header { position: sticky; top: calc(-1 * var(--space-2)); z-index: 1; display: flex; justify-content: space-between; align-items: center; background: var(--night); } .chase h2 { font: 600 22px/1.2 var(--font-ui); }
+.ch-close, .ch-btn { min-width: 48px; min-height: 48px; border: 0; border-radius: var(--radius-md); background: var(--raised); color: var(--cloud); font: 600 18px/1.2 var(--font-ui); padding: 0 var(--space-4); cursor: pointer; }
+.ch-close { padding: 0; display: grid; place-items: center; } .ch-close svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } .ch-btn { background: var(--ember); color: var(--ember-ink); margin-top: var(--space-2); }
+.ch-safe { font-size: 16px; color: var(--mist); } .ch-safe b { color: var(--cloud); font-weight: 600; }
+.ch-note { background: var(--panel); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); } .ch-small { font-size: 15px; color: var(--mist); }
+
+.ch-ages { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); } .ch-ages div { background: var(--panel); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); border-left: 6px solid var(--flood); }
+.ch-ages span { display: block; font-size: 15px; color: var(--mist); } .ch-ages b { font: 700 27px/1.1 var(--font-readout); font-variant-numeric: tabular-nums; }
+.ch-ages [data-bad="some"] { border-color: var(--severe); } .ch-ages [data-bad="some"] b { color: var(--severe); } .ch-ages [data-bad="very"] { border-color: var(--tornado); } .ch-ages [data-bad="very"] b { color: var(--tornado); }
+
+.ch-warned { display: grid; gap: var(--space-2); } .ch-in { display: grid; width: 100%; box-sizing: border-box; min-height: 48px; text-align: left; border: 3px solid transparent; border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); font: 500 17px/1.3 var(--font-ui); color: var(--night); }
+button.ch-in { cursor: pointer; } .ch-in b { font-weight: 600; font-size: 25px; line-height: 1.15; } .ch-in.minor { background: var(--panel); color: var(--cloud); } .ch-in.minor b { font-size: 20px; }
+.ch-in.none { background: var(--panel); color: var(--cloud); } .ch-in.none b { font-size: 20px; } .ch-in.none span { color: var(--mist); } .ch-in.unknown { background: var(--panel); border-color: var(--severe); color: var(--cloud); } .ch-in.unknown b { color: var(--severe); font-size: 22px; } .ch-edge b { font-weight: 600; }
+
+.ch-storms { list-style: none; padding: 0; display: grid; gap: var(--space-3); }
+.ch-storm { display: grid; gap: var(--space-2); width: 100%; min-height: 48px; box-sizing: border-box; text-align: left; border: 3px solid transparent; border-radius: var(--radius-lg); background: var(--panel); color: var(--cloud); font: 500 18px/1.3 var(--font-ui); padding: var(--space-3) var(--space-4); cursor: pointer; } .ch-storm[aria-pressed="true"] { border-color: var(--ember); }
+.ch-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; } .ch-top strong { font-weight: 600; } .ch-top small { color: var(--mist); }
+.ch-far { display: flex; align-items: center; gap: var(--space-3); } .ch-far svg { width: 42px; height: 42px; flex: none; fill: var(--hail); } .ch-far b { font: 700 46px/1 var(--font-readout); font-variant-numeric: tabular-nums; } .ch-far > span { font-size: 18px; line-height: 1.2; }
+.ch-flags { display: flex; flex-wrap: wrap; gap: 6px; } .ch-flags i { font-style: normal; font-weight: 600; background: var(--severe); color: var(--night); border-radius: var(--radius-sm); padding: 3px 8px; } .ch-flags i.max { background: var(--tornado); }
+.ch-move b { font-weight: 600; } .ch-pass { display: grid; gap: var(--space-2); border-top: 1px solid var(--line); padding-top: var(--space-2); }
+.ch-near { display: grid; } .ch-near > span { font-size: 15px; color: var(--mist); } .ch-near b { font: 700 27px/1.1 var(--font-readout); font-variant-numeric: tabular-nums; } .ch-near em { font-style: normal; }
+
+/* On a phone this panel covers the map and its alerts. Serious ones stay in reach, at the bottom, so they do not hide the warnings listed above. The place in the page sets `top` by itself */
+@media (max-width: 760px), (max-height: 500px) and (max-width: 1100px) { .app:has(.chase) .al-stack { position: fixed; z-index: 41; top: auto !important; bottom: calc(12px + env(safe-area-inset-bottom)); } .app:has(.chase) .al-note:is(.l0, .l1) { display: none; } .app:has(.al-note:is(.l2, .l3)) .chase { padding-bottom: 240px; } }

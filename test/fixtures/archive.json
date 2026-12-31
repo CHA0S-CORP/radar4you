@@ -1,0 +1,306 @@
+[
+{
+"type": "Feature",
+"id": "ICT.SV.W.0088.2013-05-20T20:01:00Z",
+"properties": {
+"status": "COR",
+"phenomena": "SV",
+"significance": "W",
+"ps": "Severe Thunderstorm Warning",
+"wfo": "ICT",
+"eventid": 88,
+"polygon_begin": "2013-05-20T20:01:00Z",
+"polygon_end": "2013-05-20T20:20:00Z",
+"expire": "2013-05-20T20:45:00Z",
+"hvtec_nwsli": null,
+"year": 2013,
+"product_id": "201305202001-KICT-WUUS53-SVRICT-CCA",
+"issue": "2013-05-20T20:01:00Z",
+"expire_utc": "2013-05-20T20:45:00Z",
+"href": "https://mesonet.agron.iastate.edu/vtec/?year=2013&wfo=KICT&phenomena=SV&significance=W&eventid=0088",
+"link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2013&wfo=KICT&phenomena=SV&significance=W&eventid=0088'>Severe Thunderstorm Warning 88</a> &nbsp; ",
+"windtag": 60.0,
+"hailtag": 1.5,
+"tornadotag": null,
+"damagetag": null,
+"waterspouttag": null,
+"is_emergency": false,
+"is_pds": false,
+"windthreat": null,
+"hailthreat": null,
+"product_signature": "MCGUIRE",
+"floodtag_damage": null,
+"squalltag": null,
+"max_windtag": 60.0,
+"max_hailtag": 1.5,
+"max_is_pds": false,
+"max_is_emergency": false,
+"max_floodtag_damage": null
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-96.37,
+37
+],
+[
+-96.39,
+37.14
+],
+[
+-96.12,
+37.39
+],
+[
+-95.53,
+37.37
+],
+[
+-95.96,
+36.99
+],
+[
+-96.37,
+37
+]
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"id": "ICT.SV.W.0088.2013-05-20T20:01:00Z",
+"properties": {
+"status": "NEW",
+"phenomena": "SV",
+"significance": "W",
+"ps": "Severe Thunderstorm Warning",
+"wfo": "ICT",
+"eventid": 88,
+"polygon_begin": "2013-05-20T20:01:00Z",
+"polygon_end": "2013-05-20T20:20:00Z",
+"expire": "2013-05-20T20:45:00Z",
+"hvtec_nwsli": null,
+"year": 2013,
+"product_id": "201305202001-KICT-WUUS53-SVRICT",
+"issue": "2013-05-20T20:01:00Z",
+"expire_utc": "2013-05-20T20:45:00Z",
+"href": "https://mesonet.agron.iastate.edu/vtec/?year=2013&wfo=KICT&phenomena=SV&significance=W&eventid=0088",
+"link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2013&wfo=KICT&phenomena=SV&significance=W&eventid=0088'>Severe Thunderstorm Warning 88</a> &nbsp; ",
+"windtag": 60.0,
+"hailtag": 1.5,
+"tornadotag": null,
+"damagetag": null,
+"waterspouttag": null,
+"is_emergency": false,
+"is_pds": false,
+"windthreat": null,
+"hailthreat": null,
+"product_signature": "MCGUIRE",
+"floodtag_damage": null,
+"squalltag": null,
+"max_windtag": 60.0,
+"max_hailtag": 1.5,
+"max_is_pds": false,
+"max_is_emergency": false,
+"max_floodtag_damage": null
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-96.37,
+37
+],
+[
+-96.39,
+37.14
+],
+[
+-96.12,
+37.39
+],
+[
+-95.53,
+37.37
+],
+[
+-95.96,
+36.99
+],
+[
+-96.37,
+37
+]
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"id": "OUN.TO.W.0026.2013-05-20T20:09:00Z",
+"properties": {
+"status": "CON",
+"phenomena": "TO",
+"significance": "W",
+"ps": "Tornado Warning",
+"wfo": "OUN",
+"eventid": 26,
+"polygon_begin": "2013-05-20T20:09:00Z",
+"polygon_end": "2013-05-20T20:16:00Z",
+"expire": "2013-05-20T20:45:00Z",
+"hvtec_nwsli": null,
+"year": 2013,
+"product_id": "201305202009-KOUN-WWUS54-SVSOUN",
+"issue": "2013-05-20T20:01:00Z",
+"expire_utc": "2013-05-20T20:45:00Z",
+"href": "https://mesonet.agron.iastate.edu/vtec/?year=2013&wfo=KOUN&phenomena=TO&significance=W&eventid=0026",
+"link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2013&wfo=KOUN&phenomena=TO&significance=W&eventid=0026'>Tornado Warning 26</a> &nbsp; ",
+"windtag": null,
+"hailtag": null,
+"tornadotag": null,
+"damagetag": null,
+"waterspouttag": null,
+"is_emergency": true,
+"is_pds": false,
+"windthreat": null,
+"hailthreat": null,
+"product_signature": "30",
+"floodtag_damage": null,
+"squalltag": null,
+"max_windtag": null,
+"max_hailtag": null,
+"max_is_pds": false,
+"max_is_emergency": true,
+"max_floodtag_damage": null
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-97.63,
+35.24
+],
+[
+-97.66,
+35.32
+],
+[
+-97.38,
+35.47
+],
+[
+-97.28,
+35.27
+],
+[
+-97.63,
+35.24
+]
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"id": "LIX.MA.W.0418.2026-12-23T20:28:00Z",
+"properties": {
+"status": "CON",
+"phenomena": "MA",
+"significance": "W",
+"ps": "Marine Warning",
+"wfo": "LIX",
+"eventid": 418,
+"polygon_begin": "2026-12-23T20:28:00Z",
+"polygon_end": "2026-12-23T20:48:00Z",
+"expire": "2026-12-23T21:45:00Z",
+"hvtec_nwsli": null,
+"year": 2026,
+"product_id": "202612232028-KLIX-FZUS74-MWSLIX",
+"issue": "2026-12-23T19:50:00Z",
+"expire_utc": "2026-12-23T21:45:00Z",
+"href": "https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KLIX&phenomena=MA&significance=W&eventid=0418",
+"link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KLIX&phenomena=MA&significance=W&eventid=0418'>Marine Warning 418</a> &nbsp; ",
+"windtag": 40.0,
+"hailtag": 0.75,
+"tornadotag": null,
+"damagetag": null,
+"waterspouttag": null,
+"is_emergency": false,
+"is_pds": false,
+"windthreat": null,
+"hailthreat": null,
+"product_signature": "Zeringue",
+"floodtag_damage": null,
+"squalltag": null,
+"max_windtag": 40.0,
+"max_hailtag": 0.75,
+"max_is_pds": false,
+"max_is_emergency": false,
+"max_floodtag_damage": null
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+-88.71,
+29.29
+],
+[
+-88.54,
+29.42
+],
+[
+-88.26,
+29.78
+],
+[
+-88.08,
+29.42
+],
+[
+-87.99,
+29.25
+],
+[
+-88.04,
+29.15
+],
+[
+-88.12,
+28.98
+],
+[
+-89,
+28.96
+],
+[
+-89.15,
+28.99
+],
+[
+-88.94,
+29.18
+],
+[
+-88.71,
+29.29
+]
+]
+]
+]
+}
+}
+]

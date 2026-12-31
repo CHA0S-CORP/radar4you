@@ -1,0 +1,12 @@
+/* Radar4You tokens. Slate storm-sky neutrals, one warm accent: low sun on mammatus. */
+:root {
+  --night: #141726; --land: #1b1f30; --panel: #262b40; --raised: #333955; --line: #474e70; --edge: #7f88ad;
+  --mist: #a7afcd; --cloud: #e9ebf5;
+  --ember: #ffb48f; --ember-ink: #2b1610; --hail: #7fe0e6;
+  --tornado: #ff5c6c; --severe: #ffd84d; --flood: #57e08d; --marine: #ffa35c; --snow: #8fd3ff; --watch: #b9a2ff;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px;
+  --radius-sm: 3px; --radius-md: 7px; --radius-lg: 14px;
+  --shadow-float: 0 10px 34px rgba(10, 12, 22, 0.55);
+  --font-ui: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-readout: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+}

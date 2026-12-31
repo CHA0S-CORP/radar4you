@@ -1,0 +1,12 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+const HOME=[41.123,-83.456],FAR=[41.323,-83.456];
+const R = new URL('../src/', import.meta.url).pathname;
+describe('position and shared links', ()=>{
+  let st:any,eased:any[],fix:(p:number[])=>void; beforeEach(()=>{vi.resetModules();eased=[];st={me:null,follow:false,linked:false,mode:'live',making:null,home:null,station:'KCLE',tool:'pan',lesson:null,markers:[]};
+    vi.stubGlobal('isSecureContext',true);vi.stubGlobal('matchMedia',()=>({matches:true}));vi.stubGlobal('document',{visibilityState:'hidden',addEventListener(){}});vi.stubGlobal('navigator',{geolocation:{watchPosition:(f:any)=>{fix=(p)=>f({coords:{latitude:p[0],longitude:p[1],accuracy:9,heading:null,speed:null},timestamp:Date.now()});return 1;},clearWatch(){}}});
+    vi.doMock(R+'state',()=>({open:async()=>{},useApp:{getState:()=>st,setState:(p:any)=>{st={...st,...p};}}}));vi.doMock(R+'maps',()=>({maps:[{project:([x,y]:number[])=>({x:x*100,y:y*100}),getCenter:()=>[-97.5,35.33],getZoom:()=>9,easeTo:(o:any)=>eased.push(o)}]})); });
+  const share=async(map:any)=>{const L=await import(R+'location'),S=await import(R+'share');const past=L.lastPlace?L.lastPlace():L.placesBeen();const r=S.viewFrom({station:'KCLE',mode:'live',until:0,layout:1,panes:[{product:'REF',el:.5,pass:-1}],index:0,frames:[{time:1}],follow:st.follow,me:st.me,markers:[]},map,{past});return {link:S.encodeLink(r.view),hidden:r.hidden};};
+  it('share after driving away; location on, and off',async()=>{const L=await import(R+'location');L.startLocation();fix(HOME);st.follow=false;for(let i=1;i<=40;i++)fix([HOME[0]+(FAR[0]-HOME[0])*i/40,HOME[1]]);const map={lat:HOME[0]+.004,lon:HOME[1],zoom:11},a=await share(map);L.stopLocation();const b=await share(map),far=await share({lat:40,lon:-90,zoom:8});expect.soft(a.hidden).toBe(true);expect.soft(b.hidden).toBe(true);expect(far.hidden).toBe(false);});
+  it('first fix after a past storm was opened',async()=>{const L=await import(R+'location');L.startLocation(true);st={...st,mode:'archive',station:'KTLX',follow:false};fix(HOME);expect(eased).toHaveLength(0);});
+  it('first fix, live: still follows; pressed button in archive: still follows',async()=>{let L=await import(R+'location');L.startLocation(true);fix(HOME);expect(st.follow).toBe(true);L.stopLocation();st.mode='archive';L.startLocation();fix(HOME);expect(st.follow).toBe(true);});
+});
