@@ -1,3 +1,4 @@
+import { Grip, sizeStyle } from './Grip';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { boot, chooseRadar, currentFrame, loadFile, loadMore, open, retryFailed, setPane, shownFrame, step, stepTilt, useApp, viewTime, type Frame } from '../state';
 import { install, useInstall } from '../install';
@@ -29,7 +30,7 @@ const set = useApp.setState, Chase = lazy(() => import('./Chase').then((m) => ({
 export function App() {
   const nws = useApp((s) => s.nws), learn = useApp((s) => s.learn), [ready, setReady] = useState(false);
   useApp((s) => s.utc); // Every time on the page is written again when this changes
-  const layout = useApp((s) => s.layout), has3d = useApp((s) => !!s.volume), hasSec = useApp((s) => !!s.section), shown = useRef({ vol: false, sec: false }), problem = useApp((s) => s.problem), status = useApp((s) => s.status), tool = useApp((s) => s.tool), [drop, setDrop] = useState(false), phone = useCompact(), drawing = useUi((s) => s.drawing), big = useUi((s) => s.big), front = useUi((s) => s.front), panel = useApp((s) => !!s.tab || s.rail), chasing = useApp((s) => s.chasing);
+  const layout = useApp((s) => s.layout), has3d = useApp((s) => !!s.volume), hasSec = useApp((s) => !!s.section), shown = useRef({ vol: false, sec: false }), problem = useApp((s) => s.problem), status = useApp((s) => s.status), tool = useApp((s) => s.tool), [drop, setDrop] = useState(false), phone = useCompact(), drawing = useUi((s) => s.drawing), big = useUi((s) => s.big), sizes = useUi((s) => s.sizes), front = useUi((s) => s.front), panel = useApp((s) => !!s.tab || s.rail), chasing = useApp((s) => s.chasing);
   // A warning picked in chase mode opens in the side panel, which chase mode would cover
   useEffect(() => useApp.subscribe((s, p) => { if (s.chasing && s.tab === 'warnings' && s.hazard && (p.tab !== 'warnings' || s.hazard !== p.hazard)) set({ chasing: false }); }), []);
   useEffect(() => {
@@ -41,11 +42,11 @@ export function App() {
   useEffect(() => { shown.current = { vol, sec }; });
   const hint = { section: 'Drag across a storm to slice it, or click two points.', measure: 'Drag between two points to measure, or click each one.', volume: 'Drag a square over a storm to see it in 3D, or click one.', sounding: 'Click anywhere to see the air above that spot.', marker: 'Click the map to place a marker.', pan: '' }[tool];
   const say = drop ? 'Drop a Level II file to open it.' : hint ? words(hint) : status;
-  return <div className={`app${panel ? ' panel' : ''}${vol || sec ? ' docked' : ''}`} onDragOver={(e) => { e.preventDefault(); setDrop(true); }} onDragLeave={(e) => e.currentTarget === e.target && setDrop(false)} onDrop={async (e) => { e.preventDefault(); setDrop(false); const f = e.dataTransfer.files[0]; if (f && useApp.getState().making === null) loadFile(f.name, new Uint8Array(await f.arrayBuffer())); }}>
+  return <div className={`app${panel ? ' panel' : ''}${vol || sec ? ' docked' : ''}`} style={sizeStyle(sizes)} onDragOver={(e) => { e.preventDefault(); setDrop(true); }} onDragLeave={(e) => e.currentTarget === e.target && setDrop(false)} onDrop={async (e) => { e.preventDefault(); setDrop(false); const f = e.dataTransfer.files[0]; if (f && useApp.getState().making === null) loadFile(f.name, new Uint8Array(await f.arrayBuffer())); }}>
     {phone ? <PhoneTop /> : <Top />}<Rail />
     <main className={`stage${vol ? ' vol' : ''}${sec ? ' sec' : ''}${vol && sec ? ` both ${front}-front` : ''}${big ? ' big' : ''}`}>
       <h1 className="sr">Radar4You</h1><p className="sr" role="status">{say}</p>
-      <div className={`panes n${layout}`} data-tip="map">{Array.from({ length: layout }, (_, i) => <MapPane key={i} i={i} />)}</div>
+      <div className={`panes n${layout}`} data-tip="map">{Array.from({ length: layout }, (_, i) => <MapPane key={i} i={i} />)}{layout > 1 && <Grip of="left" name="Width of the left maps" />}{layout > 2 && <Grip of="top" name="Height of the upper maps" />}</div>
       {vol && <VolumeDock />}{sec && <SectionDock />}
       {say && <div className="cr-note busy"><span aria-hidden="true"><Say>{say}</Say></span>{hint && !drop && <button className="cr-btn" onClick={() => set({ tool: 'pan' })}>Cancel</button>}</div>}
       {problem && <div className="cr-note toast" role="alert"><span>{problem}</span><IconButton n="close" label="Dismiss" quiet onClick={() => set({ problem: null })} /></div>}
@@ -56,7 +57,7 @@ export function App() {
   </div>;
 }
 const hasCount = (() => { try { return 'count' in JSON.parse(localStorage.getItem('radar4you') ?? '{}'); } catch { return false; } })();
-const saveData = () => { const c = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection; return !!c?.saveData || /2g/.test(c?.effectiveType ?? ''); };
+export const saveData = () => { const c = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection; return !!c?.saveData || /2g/.test(c?.effectiveType ?? ''); };
 /** Move the map a third of its width or height at a time. */
 const pan = (x: number, y: number) => { const m = maps.find(Boolean), b = m?.getContainer(); if (m && b) m.panBy([(x * b.clientWidth) / 3, (y * b.clientHeight) / 3], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200 }); };
 function keys() {

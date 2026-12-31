@@ -15,12 +15,15 @@ export const useCompact = () => useMedia(COMPACT);
 export type Metric = 'vrot' | 'mehs' | 'vil' | 'top';
 /** The two choices about the product list are kept between visits. */
 const KEPT = 'radar4you-ui';
-function kept(): Pick<Ui, 'folded' | 'fan'> { try { const v = JSON.parse(localStorage.getItem(KEPT) ?? '{}'); return { folded: v?.folded === true, fan: typeof v?.fan === 'boolean' ? v.fan : null }; } catch { return { folded: false, fan: null }; } }
+/** Sizes of the parts of the window that were changed by hand: percent, and pixels for the side panel. */
+export type Sizes = Partial<Record<'wide' | 'low' | 'tall' | 'side' | 'left' | 'top', number>>;
+const sized = (v: unknown): Sizes => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([k, n]) => typeof n === 'number' && (k === 'side' ? n >= 260 && n <= 620 : ['wide', 'low', 'tall', 'left', 'top'].includes(k) && n >= 15 && n <= 85)));
+function kept(): Pick<Ui, 'folded' | 'fan' | 'sizes'> { try { const v = JSON.parse(localStorage.getItem(KEPT) ?? '{}'); return { folded: v?.folded === true, fan: typeof v?.fan === 'boolean' ? v.fan : null, sizes: sized(v?.sizes) }; } catch { return { folded: false, fan: null, sizes: {} }; } }
 /** What is open beside a bar. */
 export type PopName = 'site' | 'when' | 'tools' | 'save' | 'more' | 'play' | null;
-interface Ui { metric: Metric; /** A line or square is being drawn: the 3D and slice views open when it is finished, so the map does not move mid-drag. */ drawing: boolean; /** 3D or slice covers the map (phones). */ big: boolean; /** Which of the two shows when both are open (phones). */ front: 'vol' | 'sec'; pop: PopName; /** The product list is put away (big screens). */ folded: boolean; /** The side view of the tilts. Null until chosen: then it shows where there is room. */ fan: boolean | null }
+interface Ui { metric: Metric; /** A line or square is being drawn: the 3D and slice views open when it is finished, so the map does not move mid-drag. */ drawing: boolean; /** 3D or slice covers the map. */ big: boolean; /** Which of the two shows when both are open (phones). */ front: 'vol' | 'sec'; pop: PopName; /** The product list is put away (big screens). */ folded: boolean; /** The side view of the tilts. Null until chosen: then it shows where there is room. */ fan: boolean | null; sizes: Sizes }
 export const useUi = create<Ui>(() => ({ metric: 'vrot', drawing: false, big: false, front: 'vol', pop: null, ...kept() }));
-export function keepUi(x: Partial<Pick<Ui, 'folded' | 'fan'>>) { useUi.setState(x); const { folded, fan } = useUi.getState(); try { localStorage.setItem(KEPT, JSON.stringify({ folded, fan })); } catch { /* storage unavailable */ } }
+export function keepUi(x: Partial<Pick<Ui, 'folded' | 'fan' | 'sizes'>>) { useUi.setState(x); const { folded, fan, sizes } = useUi.getState(); try { localStorage.setItem(KEPT, JSON.stringify({ folded, fan, sizes })); } catch { /* storage unavailable */ } }
 /** Lessons and the practice storm point at the list and the tilts, so there both are always out. */
 const guided = () => useApp((s) => s.drill || !!s.lesson);
 export const useFolded = () => { const lesson = guided(); return useUi((s) => s.folded) && !lesson; };

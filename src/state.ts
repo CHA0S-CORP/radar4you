@@ -152,7 +152,8 @@ async function relist(token: number) {
  * Two waves share one download queue: first the lowest tilt of every scan, nearest the playhead first, so the loop
  * runs early; then whole volumes around the playhead for storm detection, 3D and upper tilts.
  */
-const NEAR = SMALL ? 2 : 6; let near = NEAR, anchor = '';
+/** How far from the playhead scans are loaded whole. On a computer that is all of them, until memory says otherwise (see `slim`); a phone saves data. */
+const NEAR = SMALL ? 2 : Infinity; let near = NEAR, anchor = '';
 /** The scan the loading works outwards from. It stays put while a loop plays. */
 function centre() { const s = get(); if (!s.playing || !s.frames.some((f) => f.id === anchor)) anchor = s.frames[s.index]?.id ?? ''; return s.frames.findIndex((f) => f.id === anchor); }
 /** Try a failed job again later: 10 s, then 20, 40, 80 and 160. Dropped when the radar changes, restarted when the network returns. */
@@ -314,6 +315,8 @@ async function live(token: number) {
 }
 
 /* ---------- grids ---------- */
+/** Which repeat of a tilt to draw when none was picked: the newest one in the newest live scan, the first one everywhere else. Then every slot shows the time it is named after, a loop moves in even steps, and the maps agree with the 3D view. -1 means the newest. */
+export const sweepOf = (s: Pick<State, 'mode' | 'frames' | 'lesson' | 'drill'>, p: Pick<Pane, 'pass'>, f?: Frame): number => (p.pass >= 0 ? p.pass : /* these were written around the newest one */ s.lesson || s.drill ? -1 : f && s.mode === 'live' && (f.live || f === s.frames[s.frames.length - 1]) ? -1 : 0);
 const gridCache = new Map<string, FieldGrid | null>();
 export async function gridFor(s: State, p: Pane): Promise<{ grid: FieldGrid | null; frame: Frame; /** Why there is no grid, when it is not simply missing from the scan. */ why?: string } | null> {
   const def = product(p.product); if (s.drill && givesAway(p.product)) throw new Error('Hidden during the practice storm, because it would give the answer away');
@@ -328,9 +331,9 @@ export async function gridFor(s: State, p: Pane): Promise<{ grid: FieldGrid | nu
     let k = 0; ts.forEach((t, j) => { if (Math.abs(t.el - p.el) < Math.abs(ts[k].el - p.el)) k = j; });
     // A scan in progress may not have reached this tilt yet: keep showing the last one that did
     if (f.info.partial && (isColumn(p.product) || Math.abs(ts[k].el - p.el) > 0.3)) continue;
-    const key = `${f.id}|${f.rev}|${s.envRev}|${def.field}|${isColumn(p.product) ? 0 : k}|${p.pass}`;
+    const key = `${f.id}|${f.rev}|${s.envRev}|${def.field}|${isColumn(p.product) ? 0 : k}|${sweepOf(s, p, f)}`;
     if (!gridCache.has(key)) {
-      const g = await engine.grid(f.id, def.field, k, p.pass);
+      const g = await engine.grid(f.id, def.field, k, sweepOf(s, p, f));
       gridCache.set(key, g);
       while (gridCache.size > Math.max(48, Math.min(200, s.frames.length * s.layout + 12))) gridCache.delete(gridCache.keys().next().value!);
     } else { const g = gridCache.get(key)!; gridCache.delete(key); gridCache.set(key, g); }
@@ -646,7 +649,7 @@ export function boot() {
     const s = get();
     if (s.playing && t - last > 1000 / s.fps) {
       last = t; const n = s.frames.length;
-      if (s.index >= n - 1 && dwell++ < 3) { /* hold on the newest frame */ } else { dwell = 0; /* 3D needs whole scans, so with it open the loop keeps to those once there are two */ const whole = !!s.volume && !s.lesson && s.frames.filter((f) => f.state === 'ready' && f.full).length > 1, fit = (f: Frame) => f.state === 'ready' && (!whole || !!f.full); let i = (s.index + 1) % n; for (let k = 0; k < n && !fit(s.frames[i]); k++) i = (i + 1) % n; set({ index: i }); }
+      if (s.index >= n - 1 && dwell++ < 3) { /* hold on the newest frame */ } else { dwell = 0; /* 3D needs whole scans. Where one is not in yet it keeps the last picture, with its time, and the maps go on */ const fit = (f: Frame) => f.state === 'ready'; let i = (s.index + 1) % n; for (let k = 0; k < n && !fit(s.frames[i]); k++) i = (i + 1) % n; set({ index: i }); }
     }
     requestAnimationFrame(loop);
   };

@@ -30,7 +30,7 @@ export function MapCard({ card, map }: { card: Card; map: MlMap }) {
     <SpcText id={card.id} />
     <div>
       {card.kind === 'site' && card.id !== station && <button className="cr-btn primary" onClick={() => { set({ card: null }); void chooseRadar(card.id!); }}>Use this radar</button>}
-      {storm && <button className={`cr-btn${phone ? ' primary' : ''}`} onClick={() => set({ card: null, volume: { at: card.at, half: 35 } })}>View in 3D</button>}
+      {storm && <button className={`cr-btn${phone ? ' primary' : ''}`} onClick={() => set({ card: null, volume: { at: card.at, half: 45 } })}>View in 3D</button>}
       {storm && !drill && <button className="cr-btn" title="Experimental. Loads one more radar" onClick={() => { set({ card: null }); void findDual(card.at); }}>Wind arrows</button>}
       {phone && storm && <button className="cr-btn" onClick={() => set({ card: null, tab: 'storms' })}>Trends</button>}
       {card.id !== 'spot' && card.kind !== 'flash' && card.kind !== 'place' && <button className="cr-btn" onClick={() => { set({ card: null }); void soundingAt(card.at); }}>Sounding here</button>}

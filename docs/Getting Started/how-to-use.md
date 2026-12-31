@@ -75,6 +75,8 @@ The radar scans at several angles, called **tilts**. The lowest one sees closest
 
 To compare products, press **2** or **4** at the top. The maps move together.
 
+Drag the bar between two parts of the window to make one bigger: the maps, the 3D view, a slice or the panel on the right. Double-click the bar to put the usual size back. The button with two arrows makes the 3D view fill the screen.
+
 ## Go back in time
 
 Press **Archive** and choose a date and time. Older storms go back to the 1990s.
@@ -91,7 +93,7 @@ Press **10 more** at either end of the time bar to load more scans.
 
 ## Look inside a storm
 
-- **3D:** press **3D**, then drag a square over a storm, or click one. Drag the picture to turn it. **Real** shows what the storm might look like from the ground, with flashes where a satellite saw lightning. The look of the cloud and the shape of each bolt are made up.
+- **3D:** press **3D**, then drag a square over a storm, or click one. Drag the picture to turn it. **Real** shows what the storm might look like from the ground, with flashes where a satellite saw lightning. The look of the cloud and the shape of each bolt are made up. The ground is real: aerial photos and elevation, though not from the day of the storm. A radar cannot look straight up, so the gap in the cloud right over it is filled in from the echo around it. **Shell** and **Cloud** show only what was measured.
   - **Adjust**, then **Follow the storm** keeps the square on the same storm from scan to scan. Drag the square to change where the storm sits in it.
   - **Updraft** draws arrows where the radar sees signs of strong rising air: a ZDR column or a weak echo vault. Radar does not measure rising air directly, so this is an estimate, and no arrows does not mean no updraft.
 - **Slice:** press **Slice** and drag across a storm, or click two points, to see it from the side.

@@ -1,3 +1,7 @@
+import { offset } from '../follow';
+import { covers, loadGround, type Ground } from '../render/terrain';
+import { saveData } from './App';
+import { Grip } from './Grip';
 import { stage3d } from './stage3d';
 import { Term } from './guide';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -16,7 +20,7 @@ import { compact, useCompact, useReturnFocus, useUi, words } from './mobile';
 import { when } from '../time';
 
 /** Phones only: cover the map with this view, and swap between 3D and slice when both are open. */
-function Grow() { const big = useUi((s) => s.big), phone = useCompact(); return phone ? <IconButton n={big ? 'shrink' : 'grow'} label={big ? 'Show the map' : 'Fill the screen'} onClick={() => useUi.setState({ big: !big })} /> : null; }
+function Grow() { const big = useUi((s) => s.big); return <IconButton n={big ? 'shrink' : 'grow'} label={big ? 'Show the map' : 'Fill the screen'} onClick={() => useUi.setState({ big: !big })} />; }
 function Swap() { const both = useApp((s) => !!s.volume && !!s.section), front = useUi((s) => s.front), phone = useCompact(); return phone && both ? <Seg label="View" value={front} options={[['vol', '3D'], ['sec', 'Slice']]} onChange={(front) => useUi.setState({ front })} /> : null; }
 
 const useVolume = () => useApp(volumeFrame);
@@ -60,6 +64,16 @@ function VolumeView3D({ flashes = NO_FLASHES, start, again }: { flashes?: Flash[
   const follows = useApp((s) => s.boxFollows), storm = useApp((s) => s.boxStorm), rising = useApp((s) => s.updrafts), practice = useApp((s) => s.drill || !!s.lesson), sureOf = useApp((s) => (s.updrafts && s.volume ? askable(s) : ''));
   // The box in the picture may lag behind the one on the map by a moment, so the arrows go by the picture
   const ups = useMemo(() => (rising && !practice && shown && frame?.signatures && frame.info?.time === shown.time ? updraftsIn(frame.signatures.hits, shown.at, shown.half, 18) : []), [rising, practice, shown, frame?.signatures, frame?.info?.time]), ribbons = useMemo(() => updraftVertices(ups, shown?.half ?? 1, 18), [ups]);
+  // Real ground is fetched for the Real view only, and never in practice or lessons, where it would give the place away
+  const [land, setLand] = useState<Ground | null>(null), digging = useRef(false), lands = useRef<Ground | null>(null), wantsLand = real && !practice, good = land && covers(land, vol.at, vol.half); lands.current = wantsLand ? land : null;
+  useEffect(() => {
+    if (!wantsLand || good || saveData()) return; const stop = new AbortController(), at = vol.at, half = vol.half; digging.current = true;
+    const t = setTimeout(() => { const late = setTimeout(() => stop.abort(), 20000); loadGround(at, half, compact(), stop.signal).then((g) => { if (!stop.signal.aborted) setLand(g); }, () => {}).finally(() => { clearTimeout(late); digging.current = false; }); }, 400);
+    return () => { clearTimeout(t); stop.abort(); digging.current = false; };
+  }, [wantsLand, !!good, good ? 0 : vol.at[0], good ? 0 : vol.at[1], good ? 0 : vol.half]);
+  // Ground from far away is worse than none
+  const under = land && shown && wantsLand && Math.hypot(...offset(land.at, shown.at)) < land.half * 3 ? land : null;
+  useEffect(() => { if (shown) rd.current?.setGround(under, shown.at); }, [under, shown, building]);
   const latest = useRef({ view, flashes, ups, ribbons }); latest.current = { view, flashes, ups, ribbons };
   useEffect(() => {
     if (root.current!.clientHeight < 480) setKnobs(false);
@@ -92,7 +106,7 @@ function VolumeView3D({ flashes = NO_FLASHES, start, again }: { flashes?: Flash[
     };
   };
   useEffect(() => { rd.current?.show(view); }, [view, mi]);
-  useEffect(() => { stage3d.current = { draw: (turn, film) => rd.current?.draw({ ...view, yaw: view.yaw + turn }, view.mode === 'real' ? 6 : 3, film), restore: () => rd.current?.show(view), idle: () => !!rd.current && !busy.current && !want.current, mode: view.mode }; if (cv.current && shown) cv.current.dataset.time = String(shown.time); /* the exporter waits for this: cloud, sun and camera now all belong to that scan */ return () => { stage3d.current = null; }; }, [view, shown]);
+  useEffect(() => { stage3d.current = { draw: (turn, film) => rd.current?.draw({ ...view, yaw: view.yaw + turn }, view.mode === 'real' ? 6 : 3, film), restore: () => rd.current?.show(view), idle: () => !!rd.current && !busy.current && !want.current && !digging.current, mode: view.mode }; if (cv.current && shown) cv.current.dataset.time = String(shown.time); /* the exporter waits for this: cloud, sun and camera now all belong to that scan */ return () => { stage3d.current = null; }; }, [view, shown]);
   useEffect(() => { if (rd.current) rd.current.flashes = flashes; }, [flashes]);
   useEffect(() => { rd.current?.setUpdrafts(ribbons); }, [ribbons]);
 
@@ -111,26 +125,28 @@ function VolumeView3D({ flashes = NO_FLASHES, start, again }: { flashes?: Flash[
     const rush = playing || (useApp.getState().making === null && performance.now() - asked.current < 250); asked.current = performance.now();
     const job = async (nx: number) => {
       const p = product(pid), pal = pals[pid], [lo, hi] = nativeRange(pal), { at, half } = vol;
-      const d = await engine.block(frame.id, p.field, at[0], at[1], half, nx, 72, 18, lo, hi, uv && motionUV(uv)), b = await loadBorders().catch(() => null);
+      const d = await engine.block(frame.id, p.field, at[0], at[1], half, nx, 72, 18, lo, hi, uv && motionUV(uv), real), b = await loadBorders().catch(() => null);
       if (closed.current) return;
       const k = Math.cos(at[0] * D2R) * 111.195, out: number[] = [];
       if (b) for (const line of [...b.counties.coordinates, ...b.states.coordinates]) for (let i = 1; i < line.length; i++) { const x0 = ((line[i - 1][0] - at[1]) * k) / half, y0 = ((line[i - 1][1] - at[0]) * 111.195) / half, x1 = ((line[i][0] - at[1]) * k) / half, y1 = ((line[i][1] - at[0]) * 111.195) / half; const c = clip(x0, y0, x1, y1); if (c) out.push(c[0], c[1], 0.002, c[2], c[3], 0.002); }
       // A new box picks its own starting levels. From scan to scan they hold still, so a loop shows the storm change and not the setting, unless nothing would show.
       const echo = echoIn(d, nx), box = `${useApp.getState().boxStorm?.id ?? at}/${half}`, q = tuned.current, was = q.at, best = { shell: startLevel('shell', echo), cloud: startLevel('cloud', echo), real: startLevel('real', echo) }, span = cloudSpan(echo, best.real);
       if (echo.peak > 5) { const same = q.box === box, pick = (m: VolumeMode) => (same ? visible(m, was[m], echo) : Math.abs(best[m] - was[m]) < 3 && visible(m, was[m], echo)) ? was[m] : best[m]; q.box = box; q.at = { shell: pick('shell'), cloud: pick('cloud'), real: pick('real'), span: same && visible('real', was.real, echo) ? was.span : Math.abs(span - was.span) < 4 ? was.span : span }; if (q.at.span !== was.span || q.at.shell !== was.shell || q.at.cloud !== was.cloud || q.at.real !== was.real) setAuto(q.at); }
-      fed.current = { data: [d, nx, 72, half, 18, pal, pals.REF, p.id === 'REF', /* A followed storm stays put in the box, so its last picture must not slide along with the ground */ useApp.getState().boxStorm ? undefined : at], lines: out }; rd.current?.setData(...fed.current.data); rd.current?.setLines(out); setShown({ time: frame.info!.time, echo, data: d, nx, at, half });
+      fed.current = { data: [d, nx, 72, half, 18, pal, pals.REF, p.id === 'REF', /* A followed storm stays put in the box, so its last picture must not slide along with the ground */ useApp.getState().boxStorm ? undefined : at], lines: out }; rd.current?.setData(...fed.current.data); if (lands.current) rd.current?.setGround(lands.current, at); rd.current?.setLines(out); setShown({ time: frame.info!.time, echo, data: d, nx, at, half });
     };
     // While the box is being dragged or the loop is running, a coarser block keeps up; sharpen once things settle
     want.current = async () => { await job(rush ? 128 : fine); if (rush && !playing) want.current ??= () => job(fine); };
     void pump();
-  }, [frame?.id, frame?.rev, pid, pals, vol.at[0], vol.at[1], vol.half, envRev, playing, uv, tries]);
+  }, [frame?.id, frame?.rev, pid, pals, vol.at[0], vol.at[1], vol.half, envRev, playing, uv, tries, real]);
 
   // What the radar could not see here, in plain words: the highest and lowest beams over the middle of the box
   const gap = useMemo(() => {
     const t = frame?.info?.tilts, s = frame?.info?.site; if (!t?.length || !s) return '';
     const d = rangeAz(s.lat, s.lon, ...vol.at).s, at = (el: number) => beamHeight(slantRange(d, el), el), hi = at(Math.max(...t.map((x) => x.el))), lo = at(Math.min(...t.map((x) => x.el))), h = (km: number) => (mi ? `${Math.round(km * 3.28084)} kft` : `${km.toFixed(0)} km`);
+    const k = Math.cos(vol.at[0] * D2R) * 111.195, reach = vol.half + 15, over = Math.abs(s.lon - vol.at[1]) * k < reach && Math.abs(s.lat - vol.at[0]) * 111.195 < reach;
+    if (real) return over ? 'Cloud over the radar is filled in: it cannot look straight up' : lo > 1.8 ? `The lowest beam passes ${h(lo)} up here` : '';
     return hi < 3 ? 'The radar stands here and cannot look straight up, so the middle stays open' : hi < 14 ? `Too close to the radar to see above ${h(hi)}` : lo > 1.8 ? `The lowest beam passes ${h(lo)} up here` : '';
-  }, [frame?.info, vol.at[0], vol.at[1], mi]);
+  }, [frame?.info, vol.at[0], vol.at[1], vol.half, mi, real]);
 
   // Never leave an empty box unexplained: say what is missing, and offer the way out
   const now = useApp((s) => currentFrame(s)), any = useApp((s) => s.frames.length > 0), listing = useApp((s) => s.status), problem = useApp((s) => s.problem), cells = useApp((s) => shownFrame(s)?.cells ?? s.frames.findLast((f) => f.cells)?.cells);
@@ -164,7 +180,7 @@ function VolumeView3D({ flashes = NO_FLASHES, start, again }: { flashes?: Flash[
   const mode = (m: VolumeMode) => setV((x) => ({ ...x, ...(moved.current ? {} : m === 'real' ? fromGround(sun) : HOME), mode: m }));
   const low = real ? -0.22 : 0.03; // the Real camera may drop to the ground and look up
   const home = () => (real ? fromGround(sun) : HOME), up = (e: React.PointerEvent) => ptr.current.delete(e.pointerId);
-  return <div className="dock vol3" ref={root}>
+  return <div className="dock vol3" ref={root}><Grip of="vol" name="Size of the 3D view" />
     <div className="bar"><h2><Term k="volume">3D storm</Term>{shown && <span className="t-top">{`, ${when(shown.time)}`}</span>}</h2><Swap /><Seg label="Rendering" value={v.mode} options={[['shell', 'Shell'], ['cloud', 'Cloud'], ['real', 'Real']]} onChange={mode} /><Grow /><IconButton n="close" className="cr-icon shut" label="Close 3D view" onClick={() => useApp.setState({ volume: null })} />
       <div className="sub">{real ? <span className="sun">{sunText(sun)}</span> : <Seg label="Paint with" value={pid} options={[['REF', 'Refl'], ['SRV', 'Wind'], ['ROT', 'Rotation'], ['RHO', 'CC'], ['ZDR', 'ZDR']]} onChange={(product) => setPane({ product })} />}
         {real && hour !== null && <button className="cr-btn" onClick={() => setHour(null)}>Use scan time</button>}<button className="cr-btn" aria-expanded={knobs} onClick={() => { setKnobs(!knobs); if (phone) useUi.setState({ big: !knobs }); }}>Adjust</button></div></div>
@@ -174,7 +190,7 @@ function VolumeView3D({ flashes = NO_FLASHES, start, again }: { flashes?: Flash[
         onKeyDown={(e) => { const go: Record<string, () => void> = { ArrowLeft: () => set({ yaw: v.yaw + 0.1 }), ArrowRight: () => set({ yaw: v.yaw - 0.1 }), ArrowUp: () => set({ pitch: Math.min(1.54, v.pitch + 0.08) }), ArrowDown: () => set({ pitch: Math.max(low, v.pitch - 0.08) }), '+': () => zoom(0.9), '=': () => zoom(0.9), '-': () => zoom(1.1), Home: () => set(home()) }; if (!go[e.key] || e.metaKey || e.ctrlKey) return; moved.current = e.key !== 'Home'; go[e.key](); e.preventDefault(); e.stopPropagation(); }} />
       {marks.map((m, i) => <span key={m.t + i} className={m.up ? 'ht up' : 'ht'} style={{ left: m.up ? `${m.x * 100}%` : `max(48px, ${m.x * 100}%)`, top: `${m.y * 100}%` }}>{m.t}</span>)}
       {say && <div className="say cr-note" role={say.bad ? 'alert' : 'status'}><span><Say>{say.t}</Say></span>{say.bar !== undefined && <progress value={say.bar} aria-label="Loaded" />}{say.go && <button className="cr-btn" onClick={say.go[1]}>{say.go[0]}</button>}</div>}
-      <p className="why">{shown && !old && <><span className="t-low">{when(shown.time)}</span>{!frame ? <span>Waiting for the rest of this scan. Showing {when(shown.time)}.</span> : slow && <span>Updating</span>}{whole && <span>Newest whole scan. The next one is still being made.</span>}{gap && <span>{gap}</span>}{real && !say && <span>Cloud estimated from radar echo; fine detail and ground are illustrative{flashes.length > 0 ? `. ${flashes.length === 16 ? '16 or more' : flashes.length} real lightning ${flashes.length === 1 ? 'flash' : 'flashes'} at the time of this scan${matchMedia('(prefers-reduced-motion: reduce)').matches ? '' : ', replayed in turn'}. Bolt shape and height are illustrative` : ''}</span>}</>}</p>
+      <p className="why">{shown && !old && <><span className="t-low">{when(shown.time)}</span>{!frame ? <span>Waiting for the rest of this scan. Showing {when(shown.time)}.</span> : slow && <span>Updating</span>}{whole && <span>Newest whole scan. The next one is still being made.</span>}{gap && <span>{gap}</span>}{real && !say && <span>Cloud estimated from radar echo; {under ? 'fine detail is illustrative. Ground: USGS photos and public elevation data' : 'fine detail and ground are illustrative'}{flashes.length > 0 ? `. ${flashes.length === 16 ? '16 or more' : flashes.length} real lightning ${flashes.length === 1 ? 'flash' : 'flashes'} at the time of this scan${matchMedia('(prefers-reduced-motion: reduce)').matches ? '' : ', replayed in turn'}. Bolt shape and height are illustrative` : ''}</span>}</>}</p>
     </div>
     {knobs && <div className="knobs">
       {!practice && <div className="ways"><Switch on={follows} set={(boxFollows) => useApp.setState({ boxFollows })} hint={!follows ? 'The box moves along with it' : storm?.gone ? `Storm ${storm.id} is not in this scan` : storm ? `Following storm ${storm.id}` : 'No tracked storm in this box'}>Follow the storm</Switch>
@@ -183,7 +199,7 @@ function VolumeView3D({ flashes = NO_FLASHES, start, again }: { flashes?: Flash[
       <label>{v.mode === 'shell' ? 'Surface at' : real ? 'Cloud from' : 'Hide below'}<span>{threshold} dBZ</span><input className="cr-range" type="range" min={real ? 0 : 5} max={real ? 40 : 70} value={threshold} onChange={(e) => setLevel((x) => ({ ...x, [v.mode]: +e.target.value }))} /></label>
       <label>Slice from the front<span>{Math.round(v.clip * 100)}%</span><input className="cr-range" type="range" min={0} max={0.95} step={0.01} value={v.clip} onPointerDown={() => set({ clipYaw: v.yaw })} onChange={(e) => set({ clip: +e.target.value, ...(v.clip === 0 && { clipYaw: v.yaw }) })} /></label>
       <label>Height stretch<span>{v.exag.toFixed(1)}×</span><input className="cr-range" type="range" min={1} max={4} step={0.1} value={v.exag} onChange={(e) => set({ exag: +e.target.value })} /></label>
-      <label>Box width<span>{mi ? `${Math.round((vol.half * 2) / 1.609)} mi` : `${Math.round(vol.half * 2)} km`}</span><input className="cr-range" type="range" min={8} max={120} value={vol.half} onChange={(e) => useApp.setState({ volume: { ...vol, half: +e.target.value } })} /></label>
+      <label>Box width<span>{mi ? `${Math.round((vol.half * 2) / 1.609)} mi` : `${Math.round(vol.half * 2)} km`}</span><input className="cr-range" type="range" min={8} max={150} value={vol.half} onChange={(e) => useApp.setState({ volume: { ...vol, half: +e.target.value } })} /></label>
     </div>}
   </div>;
 }
@@ -225,7 +241,7 @@ export function SectionDock() {
     c.dataset.time = shot.current;
   }, [rev, pal, beams, uv?.u, uv?.v, mi, snd, top, barH]);
   const read = (e: React.PointerEvent<HTMLCanvasElement>) => { const g = last.current, r = e.currentTarget.getBoundingClientRect(), fx = (e.clientX - r.left - M.l) / (r.width - M.l - M.r), fy = (e.clientY - r.top - M.t) / (r.height - M.t - M.b); if (!g || fx < 0 || fx > 1 || fy < 0 || fy > 1) return setTip(''); const v = val(g, Math.min(g.w - 1, Math.round(fx * (g.w - 1))), Math.min(g.h - 1, Math.floor(fy * g.h))), h = (1 - fy) * top; setTip(`${v === v ? v.toFixed(def.digits) + ' ' + pal.units : 'No echo'} at ${mi ? (h * 3.28084).toFixed(1) + ' kft' : h.toFixed(1) + ' km'}`); useApp.setState({ cursor: along(fx) }); };
-  return <div className="dock section" ref={box}>
+  return <div className="dock section" ref={box}><Grip of="sec" name="Size of the slice" />
     <canvas ref={cv} style={{ cursor: 'crosshair' }} onPointerLeave={(e) => { if (e.pointerType === 'touch') return; setTip(''); useApp.setState({ cursor: null }); }} onPointerDown={(e) => { if (e.pointerType === 'touch') read(e); }} onPointerMove={read} />
     <div className="bar" ref={bar}><Swap /><h2>{def.name} from A to B{frame && `, ${when(frame.info!.time)}`}</h2><span className="cr-readout"><span style={{ color: 'var(--cloud)' }}>{tip}</span></span><button className="cr-btn" aria-pressed={beams} onClick={() => setBeams(!beams)}>{phone ? 'Beams' : 'Show beams'}</button><Seg label="Height" value={top} options={[[6, 'Low'], [12, 'Mid'], [18, 'Full']]} onChange={setTop} /><Grow /><IconButton n="close" className="cr-icon shut" label="Close cross-section" onClick={() => useApp.setState({ section: null })} /></div>
   </div>;

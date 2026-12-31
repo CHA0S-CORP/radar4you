@@ -1,3 +1,4 @@
+import { Grip } from './Grip';
 import { setShareLocation, useAgent } from '../agent';
 import { autoRadar, startLocation, stopLocation } from '../location';
 import { useMemo, useRef, useState } from 'react';
@@ -27,7 +28,7 @@ export function Side() {
   const lost = useApp((s) => (lookingBack(s) && s.past ? s.past.state : s.hazardState) === 'failed'), tab = useApp((s) => s.tab), count = useApp((s) => hazardsShown(s).filter((h) => h.kind === 'tornado' && inEffect(h, hazardTime(s))).length);
   const Body = tab && { storms: Storms, warnings: Warnings, alerts: Alerts, environment: Environment, layers: Layers, colors: Colors }[tab];
   const last = useRef<NonNullable<typeof tab>>('storms'); if (tab) last.current = tab;
-  const phone = useCompact(), rail = useApp((s) => s.rail), name = TABS.find(([k]) => k === tab)?.[1] ?? '', drill = useApp((s) => s.drill), body = Body && <div className="body">{drill && tab === 'warnings' ? <><header><h2>{name}</h2></header><p className="pad dim">Hidden during the practice storm. Finding the danger is your job.</p></> : <Body />}</div>;
+  const phone = useCompact(), rail = useApp((s) => s.rail), name = TABS.find(([k]) => k === tab)?.[1] ?? '', drill = useApp((s) => s.drill), body = Body && <><div className="body">{drill && tab === 'warnings' ? <><header><h2>{name}</h2></header><p className="pad dim">Hidden during the practice storm. Finding the danger is your job.</p></> : <Body />}</div>{!phone && <Grip of="side" name="Width of the panel" />}</>;
   return <aside className="side" aria-label="Panels">{body && (phone ? <Sheet key={tab} label={name} onClose={() => set({ tab: null })}>{body}</Sheet> : body)}
     <nav className="tabs" aria-label="Panels">{phone && <button data-tip={drill ? undefined : 'products'} aria-pressed={rail} onClick={() => set({ rail: !rail })}><Icon n="radar" />Products</button>}{TABS.map(([k, t]) => <button key={k} aria-pressed={tab === k} onClick={() => set({ tab: tab === k ? null : k })}><Icon n={k} />{t}{k === 'warnings' && !drill && (count > 0 ? <em aria-label={`${count} tornado warnings`}>{count}</em> : lost && <em aria-label="Warnings could not be loaded">!</em>)}</button>)}{!phone && <button className="fold" title={tab ? 'Hide this panel' : 'Show the last panel'} aria-expanded={!!tab} onClick={() => set({ tab: tab ? null : last.current })}><Icon n={tab ? 'later' : 'earlier'} />{tab ? 'Hide' : 'Show'}</button>}</nav></aside>;
 }
@@ -51,7 +52,7 @@ function CellCard({ c }: { c: Cell }) {
     <StormReach c={c} />
     {trend('Rotation', 'spin', (x) => x.vrot * 1.944, 'kt')}{trend('Hail', 'MEHS', (x) => x.mehs / IN, 'in', 2)}{trend('VIL', 'VIL', (x) => x.vil, 'kg/m²')}{trend('Echo top', 'ET', (x) => (mi ? x.top * 3.281 : x.top), mi ? 'kft' : 'km')}
     <p className="dim">{c.dbz.toFixed(0)} dBZ peak at {mi ? `${(c.dbzHt * 3.281).toFixed(0)} kft` : `${c.dbzHt.toFixed(1)} km`}. {m ? `Moving from ${m.dir}° at ${m.kt} kt.` : 'Motion needs two scans.'} Severe hail odds {c.posh.toFixed(0)}%.</p>
-    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button className="cr-btn" onClick={() => set({ volume: { at: c.rot > 0.7 ? [c.rotLat, c.rotLon] : [c.lat, c.lon], half: 35 } })}>View in 3D</button>
+    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button className="cr-btn" onClick={() => set({ volume: { at: c.rot > 0.7 ? [c.rotLat, c.rotLon] : [c.lat, c.lon], half: 45 } })}>View in 3D</button>
       <button className="cr-btn" onClick={() => { const a: [number, number] = c.rot > 0.7 ? [c.rotLat, c.rotLon] : [c.lat, c.lon], g = c.u ? Math.atan2(c.u, c.v!) : 1, k = 25 / 111, q = Math.cos((a[0] * Math.PI) / 180); set({ section: [[a[0] - k * Math.cos(g), a[1] - (k * Math.sin(g)) / q], [a[0] + k * Math.cos(g), a[1] + (k * Math.sin(g)) / q]] }); }}>Slice it</button>
       {m && <button className="cr-btn" onClick={() => set({ motion: { ...m, auto: false } })}>Use its motion</button>}</div></div>;
 }

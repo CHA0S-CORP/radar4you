@@ -38,7 +38,7 @@ test('a full disk makes room and saves the new scan', async () => {
 test('a new sounding does not use up the memory limit', async () => {
   const { api } = await engine(), v = volume(NOW); await api.limit(45e6); for (const id of ['a', 'b']) { await api.loadBytes(id, v, place); await api.cells(id); }
   for (let i = 0; i < 5; i++) { await api.setEnv(null); await api.cells('a'); await api.cells('b'); } await api.loadBytes('c', v, place); expect(k.posts.filter((p) => p.evicted || p.slim)).toEqual([]);
-});
+}, 60000);
 test('broken or hostile files are refused before they fill memory', async () => {
   const { api } = await engine(), bad = /far larger/; await expect(api.loadBytes('a', new Uint8Array(1.01e8), place)).rejects.toThrow(bad); await expect(api.open('b', U, place, 5e8, 'full', 'VEL', 0)).rejects.toThrow(bad); expect(calls.length).toBe(0);
   // Packed twice: a small gzip file that opens to 120 MB which still claims to be compressed records

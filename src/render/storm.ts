@@ -27,6 +27,13 @@ float rain(vec3 km,float g,float lod){
   float st=textureLod(u_n,vec3(km.xy/5.+km.z*.02,.37+km.z/60.),max(0.,lod-.3)).r;
   return smoothstep(.3,.72,g+(st-.55)*.35)*(1.-smoothstep(u_base,u_base+1.2,km.z));
 }
+/* The real ground. u_gs turns box units into half widths of the ground's own square; u_gmax is its highest point in box units, 0 when there is none. */
+uniform sampler2D u_h0,u_h1; uniform vec3 u_gs; uniform float u_gmax;
+float ground(vec2 w){ if(u_gmax<=0.) return 0.; vec2 g=w*u_gs.x+u_gs.yz; float m=max(abs(g.x),abs(g.y)), f=smoothstep(3.6,3.95,m), h=0.; if(f<1.) h=textureLod(u_h0,g/8.+.5,0.).r*(1.-f); if(f>0.) h+=textureLod(u_h1,g/36.+.5,0.).r*f*(1.-smoothstep(15.,17.8,m)); return h*u_z/u_top; }
+/* How far along a line of sight the ground is. Huge when it is not met. */
+float meet(vec3 e,vec3 d){ float flat0=d.z<-1e-4?-e.z/d.z:1e9; if(u_gmax<=0.) return flat0; float t=0.; if(e.z>u_gmax){ if(d.z>=0.) return 1e9; t=(e.z-u_gmax)/-d.z; } float t0=t;
+  for(int i=0;i<110&&t<24.;i++){ vec3 p=e+d*t; float gap=p.z-ground(p.xy); if(gap<0.){ float a=t0,b=t; for(int k=0;k<6;k++){ float m=(a+b)*.5; vec3 c=e+d*m; if(c.z<ground(c.xy)) b=m; else a=m; } return b; } if(d.z>0.&&p.z>u_gmax) return 1e9; t0=t; t+=max(gap*.55,.0025+.006*t); }
+  return flat0; }
 const float SC=7.5, SR=.42; /* extinction per km */ const float SG=3.4; /* the same for light that scatters its way through */ const float LK=.06;
 `;
 
@@ -69,22 +76,31 @@ vec3 sky(vec3 d){ float h=max(d.z,0.), c=max(dot(d,u_s),0.); vec2 fd=normalize(d
 vec3 tone(vec3 c){ c*=u_exp; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); return pow(clamp(c,0.,1.),vec3(1./2.2)); }`;
 
 /** Sky, haze and ground, with the storm's shadow on the ground. */
-export const BACKDROP = `in vec2 q; out vec4 o; uniform vec3 u_eye,u_r,u_u,u_f; uniform vec2 u_tan; uniform highp sampler3D u_c0; uniform float u_mix; /* the previous scan, while its shadow fades out */` + COMMON + SKY + `
+export const BACKDROP = `in vec2 q; out vec4 o; uniform sampler2D u_p0,u_p1,u_p2; uniform vec3 u_eye,u_r,u_u,u_f; uniform vec2 u_tan; uniform highp sampler3D u_c0; uniform vec2 u_size; uniform float u_mix; /* the previous scan, while its shadow fades out */` + COMMON + SKY + `
 float shade(highp sampler3D c,vec3 g){ float tau=0., t1=min(u_top/u_l.z,3.2*u_half), x0=0.; for(int i=0;i<36;i++){ float x=t1*float(i+1)/36.; vec3 p=g+u_lb*(x+x0)*.5, k=tc(p); if(all(greaterThan(k,vec3(0.)))&&all(lessThan(k,vec3(1.)))){ vec3 z=kmOf(p); vec2 v=textureLod(c,k,0.).rg; tau+=(cloud(z,v.r,3.7,false)*SG*.5+rain(z,v.g,1.)*SR)*(x-x0); } x0=x; } return mix(.03,1.,exp(-tau*.35)); }
 float h1(vec2 p){ uvec2 v=uvec2(ivec2(p)+32768)*uvec2(1597334677u,3812015801u); uint n=(v.x^v.y)*1597334677u; return float(n>>16)/65535.; }
 void main(){ vec3 d=normalize(u_f+q.x*u_tan.x*u_r+q.y*u_tan.y*u_u), c=sky(d); 
-  if(d.z<-1e-4){ float t=-u_eye.z/d.z; vec2 w=(u_eye+d*t).xy; vec2 km=w*u_half; float px=length(fwidth(km));
+  float t=meet(u_eye,d); if(t<1e8){ vec2 w=(u_eye+d*t).xy; float gz=ground(w); vec2 km=w*u_half; /* worked out, not measured from neighbours: those may lie on the next ridge */ float pa=t*u_half*2.*u_tan.y/u_size.y, px=pa/max(.06,-d.z+.03), pm=sqrt(pa*px); /* a pixel's footprint: across, along the view, and between */
     /* Decorative farmland on a half-mile grid; it fades out before it can shimmer */
-    vec2 cell=floor(km/.805), fw=fwidth(km)+1e-6; float f=h1(cell), fade=1.-smoothstep(.12,.7,px);
+    vec2 cell=floor(km/.805), fw=vec2(px*.7)+1e-6; float f=h1(cell), fade=1.-smoothstep(.12,.7,px);
     /* Roads never get thinner than a pixel, only fainter, or they turn into crawling dashes */
     vec2 m=.5-abs(fract(km/1.609)-.5), rw=max(vec2(.016),fw/1.609), rd=(1.-smoothstep(rw*.4,rw*1.3,m))*min(vec2(1.),.02/rw); float road=max(rd.x,rd.y)*fade;
     /* Two scales at unrelated sizes and angles, so the texture never shows as a repeating tile */
     float lg=log2(max(px,1e-4)/.7), lm=log2(max(px,1e-4)/.14); vec2 k2=mat2(.8,.6,-.6,.8)*km, k3=mat2(.47,-.88,.88,.47)*km;
     float big=textureLod(u_n,vec3(km/46.,.3),max(0.,lg)).b*.6+textureLod(u_n,vec3(k2/171.,.7),max(0.,lg-1.9)).b*.4, mid=mix(.55,textureLod(u_n,vec3(k3/9.,.6),max(1.,lm)).r*.6+textureLod(u_n,vec3(k2/23.,.15),max(0.,lm-1.3)).r*.4,1.-smoothstep(.4,2.5,px));
     vec3 a=mix(vec3(.050,.075,.026),vec3(.115,.098,.052),clamp(mix(.4,f,.55*fade)+(big-.5)*.9,0.,1.)); a*=.72+.5*mid; a=mix(a,vec3(.16,.14,.11),road*.5);
-    float sh=1.; vec2 wc=w*.5+.5; if(u_l.z>.01){ sh=shade(u_c,vec3(w,0.)); if(u_mix<1.) sh=mix(shade(u_c0,vec3(w,0.)),sh,u_mix); }
+    vec3 nm=vec3(0.,0.,1.); float hill=1.;
+    if(u_gmax>0.){ vec2 g=w*u_gs.x+u_gs.yz; float r=max(abs(g.x),abs(g.y)), l=log2(max(pm*u_gs.x/u_half,1e-6)); /* the footprint in half widths */
+      vec4 p2=textureLod(u_p2,g/36.+.5,max(0.,l+log2(1536./36.))), p1=textureLod(u_p1,g/8.+.5,max(0.,l+log2(1536./8.))), p0=textureLod(u_p0,g/2.6+.5,max(0.,l+log2(2048./2.6)));
+      vec4 p=p2; p.a*=1.-smoothstep(14.,17.5,r); p=mix(p,p1,p1.a*(1.-smoothstep(3.4,3.9,r))); p=mix(p,p0,p0.a*(1.-smoothstep(1.1,1.27,r)));
+      /* Closer than the photo can show, a little made-up roughness keeps it from looking smeared */
+      float near=1.-smoothstep(.04,.4,pm), rough=textureLod(u_n,vec3(km/1.7,.2),max(0.,log2(max(pm,1e-5)/.027))).g*.4+textureLod(u_n,vec3(k2/.61,.8),max(0.,log2(max(pm,1e-5)/.0095))).r*.35+textureLod(u_n,vec3(k3/.17,.4),max(0.,log2(max(pm,1e-5)/.0027))).g*.25; vec3 photo=pow(p.rgb,vec3(1.15))*.72*mix(vec3(1.),mix(vec3(.5,.56,.42),vec3(1.4,1.36,1.3),smoothstep(.2,.8,rough)),near);
+      a=mix(a,photo,p.a);
+      float e=max(px*1.5/u_half,.012/u_gs.x), up=u_top/u_z/(2.*e*u_half); nm=normalize(vec3((ground(w-vec2(e,0.))-ground(w+vec2(e,0.)))*up,(ground(w-vec2(0.,e))-ground(w+vec2(0.,e)))*up,1.));
+      if(u_l.z>.01){ float s=.25; for(int i=0;i<16;i++){ vec3 c=vec3(w,gz)+u_lb*s; if(c.z>u_gmax) break; hill=min(hill,1.-smoothstep(-.02,.12,(ground(c.xy)-c.z)*u_top/u_z)); s*=1.45; } } }
+    float sh=1.; vec2 wc=w*.5+.5; if(u_l.z>.01){ sh=shade(u_c,vec3(w,gz)); if(u_mix<1.) sh=mix(shade(u_c0,vec3(w,gz)),sh,u_mix); }
     float open=1.; if(all(lessThan(abs(w),vec2(1.)))){ float o1=textureLod(u_c,vec3(wc,.4),0.).r; if(u_mix<1.) o1=mix(textureLod(u_c0,vec3(wc,.4),0.).r,o1,u_mix); open=1.-.6*o1; }
-    vec3 lit=a*(u_lc*max(u_l.z,0.)*sh*1.1+u_amb*1.25*open), far=sky(normalize(vec3(d.xy,.015)));
+    vec3 lit=a*(u_lc*max(dot(nm,u_l),0.)*sh*hill*1.1+u_amb*1.25*open*(.55+.45*nm.z)), far=sky(normalize(vec3(d.xy,.015)));
     c=mix(far,lit,exp(-t*.075)); }
   o=vec4(tone(c)+(h1(gl_FragCoord.xy)-.5)/255.,1.); }`;
 
@@ -94,7 +110,7 @@ float hg(float c,float g){ float k=g*g; return (1.-k)/pow(1.+k-2.*g*c,1.5); }
 vec3 bolts(vec3 p){ float s=0.; vec3 k=kmOf(p); for(int i=0;i<u_nf;i++){ vec3 d=k-kmOf(u_fl[i].xyz); float r=dot(d,d); s+=u_fl[i].w*(exp(-r/9.)*2.4+exp(-sqrt(r)/5.)*.55); } return vec3(.74,.8,1.)*.75*s/(1.+.8*s); } /* a cluster of flashes glows, it never burns out to white */
 void main(){ vec2 qq=q+u_px; vec3 d=normalize(u_f+qq.x*u_tan.x*u_r+qq.y*u_tan.y*u_u), a0=(vec3(-1.,-1.,0.)-u_eye)/d, a1=(vec3(1.,1.,u_z)-u_eye)/d, lo=min(a0,a1), hi=max(a0,a1);
   float t0=max(max(lo.x,lo.y),max(lo.z,0.)), t1=min(hi.x,min(hi.y,hi.z)); float cd=dot(d.xy,u_cut.xy), ce=u_cut.z-dot(u_eye.xy,u_cut.xy); if(u_cut.w>0.){ if(cd>0.) t0=max(t0,ce/cd); else if(cd<0.) t1=min(t1,ce/cd); }
-  o=vec4(0.); o_t=0.; if(t1<=t0) return;
+  o=vec4(0.); o_t=0.; if(t1<=t0) return; if(u_gmax>0.){ t1=min(t1,meet(u_eye,d)); if(t1<=t0) return; }
   float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+u_seed*.61803399), kpb=length(vec3(d.xy*u_half,d.z*u_top/u_z)), dt=u_dt/kpb, t=t0+dt*j, T=1., tw=0., aw=0.; vec3 acc=vec3(0.);
   float cs=dot(d,u_l), ph0=mix(hg(cs,.72),hg(cs,-.25),.45), ph1=mix(hg(cs,.4),hg(cs,-.12),.5);
   for(int i=0;i<u_steps&&t<t1;i++){ vec3 p=u_eye+d*t, k=tc(p), km=kmOf(p); vec2 v=textureLod(u_c,k,0.).rg; float lod=clamp(log2(t*kpb*u_pix/.11),0.,4.), den=cloud(km,v.r,lod,true), rn=rain(km,v.g,lod), ex=den*SC+rn*SR;
@@ -116,9 +132,9 @@ export const GLOW = `in vec2 q; layout(location=0) out vec4 o; layout(location=1
 float lit(vec3 k){ float s=0.; for(int i=0;i<u_np;i++){ vec3 d=k-u_pt[i].xyz; float r=dot(d,d); s+=u_pt[i].w*(exp(-r/7.)*1.1+exp(-sqrt(r)/4.2)*.5); } return s; }
 void main(){ vec3 d=normalize(u_f+q.x*u_tan.x*u_r+q.y*u_tan.y*u_u), a0=(vec3(-1.,-1.,0.)-u_eye)/d, a1=(vec3(1.,1.,u_z)-u_eye)/d, lo=min(a0,a1), hi=max(a0,a1);
   float t0=max(max(lo.x,lo.y),max(lo.z,0.)), t1=min(hi.x,min(hi.y,hi.z)), cd=dot(d.xy,u_cut.xy), ce=u_cut.z-dot(u_eye.xy,u_cut.xy), T=1., s=0.; if(u_cut.w>0.){ if(cd>0.) t0=max(t0,ce/cd); else if(cd<0.) t1=min(t1,ce/cd); }
-  if(t1>t0){ float kpb=length(vec3(d.xy*u_half,d.z*u_top/u_z)), dt=(t1-t0)/110., t=t0+dt*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  float tg=meet(u_eye,d); t1=min(t1,tg); if(t1>t0){ float kpb=length(vec3(d.xy*u_half,d.z*u_top/u_z)), dt=(t1-t0)/110., t=t0+dt*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
     for(int i=0;i<110;i++,t+=dt){ vec3 p=u_eye+d*t, km=kmOf(p); vec2 v=textureLod(u_c,tc(p),0.).rg; float c=cloud(km,v.r,1.8,true)*SG, r=rain(km,v.g,2.)*SR, ex=c+r; if(ex<.002) continue; /* Light bounces its way out of a cloud, so it reaches the eye from deeper than the cloud can be seen into */ float tr=exp(-ex*.22*dt*kpb); s+=T*(1.-tr)*lit(km)*mix(.3,1.,c/ex); T*=tr; if(T<.02) break; } }
-  if(d.z<-1e-4){ vec3 g=kmOf(u_eye-d*(u_eye.z/d.z)); s+=T*.4*lit(vec3(g.xy,0.)); }
+  if(tg<1e8) s+=T*.4*lit(kmOf(u_eye+d*tg));
   o=vec4(s,s,s,1.); o_t=0.; }`;
 /** Lays that light over the finished picture. Drawn as a screen, so bright cloud gets brighter but never burns out. */
 export const FLARE = `in vec2 q; out vec4 o; uniform sampler2D u_t; uniform float u_k;
@@ -126,7 +142,7 @@ void main(){ vec2 p=q*.5+.5, e=1.2/vec2(textureSize(u_t,0)); float s=texture(u_t
 /** The channel itself, dimmed by the cloud and rain in front of each point. */
 export const SPARK_V = `layout(location=0) in vec3 a; layout(location=1) in vec3 b; layout(location=2) in vec3 s; uniform mat4 u_m; uniform vec2 u_size; uniform float u_ppk; uniform vec3 u_eye; out float w; out float v_l;` + COMMON + `
 void main(){ vec4 A=u_m*vec4(a,1.), B=u_m*vec4(b,1.), P=s.z>.5?B:A; vec3 g=s.z>.5?b:a, e=vec3(g.xy,g.z*u_z); w=s.x; v_l=0.; gl_Position=vec4(2.,2.,2.,1.);
-  if(A.w<.03||B.w<.03||(u_cut.w>0.&&dot(e.xy,u_cut.xy)<u_cut.z)) return;
+  if(A.w<.03||B.w<.03||(u_cut.w>0.&&dot(e.xy,u_cut.xy)<u_cut.z)||e.z<ground(e.xy)) return;
   vec3 d=e-u_eye; float len=length(d), T=0.; d/=len; vec3 a0=(vec3(-1.,-1.,0.)-u_eye)/d, a1=(vec3(1.,1.,u_z)-u_eye)/d, lo=min(a0,a1); float t0=clamp(max(max(lo.x,lo.y),lo.z),0.,len), cd=dot(d.xy,u_cut.xy); if(u_cut.w>0.&&cd>0.) t0=max(t0,min(len,(u_cut.z-dot(u_eye.xy,u_cut.xy))/cd));
   float dt=(len-t0)/48., kpb=length(vec3(d.xy*u_half,d.z*u_top/u_z)); for(int i=0;i<48;i++){ vec3 p=u_eye+d*(t0+dt*(float(i)+.5)), km=kmOf(p); vec2 v=textureLod(u_c,tc(p),0.).rg; T+=cloud(km,v.r,2.5,false)*SG*.7+rain(km,v.g,2.)*SR*.3; }
   /* Cloud really hides the channel. Some of it is let through, or most flashes could not be told from a glow */ v_l=mix(.42,1.,exp(-T*dt*kpb))*mix(.4,1.,s.y);
@@ -148,6 +164,9 @@ void main(){ ivec2 i=ivec2(gl_FragCoord.xy), top=textureSize(u_a,0)-1; vec4 c=te
   vec4 w=u_was*vec4(u_eye+normalize(u_f+q.x*u_tan.x*u_r+q.y*u_tan.y*u_u)*t,1.); vec2 p=w.xy/w.w; if(w.w<=0.||any(greaterThan(abs(p),vec2(1.)))){ o=c; return; }
   vec4 h=crisp(p*.5+.5); o=mix(u_free?h:clamp(h,m-s*1.5,m+s*1.5),c,u_new); }`;
 
+/** Map lines laid over the hills, and hidden behind them. */
+export const LINE = `in vec3 position; uniform mat4 projectionMatrix; uniform vec3 u_eye; out float v;` + COMMON + `
+void main(){ vec3 p=vec3(position.xy,position.z*u_z+ground(position.xy)); v=1.; if(u_gmax>0.){ vec3 d=p-u_eye; float l=length(d); for(int i=1;i<48;i++){ float f=1.-float(i*i)/2304.; if((1.-f)*l<.03) continue; vec3 c=u_eye+d*f; if(c.z<ground(c.xy)){ v=0.; break; } } } gl_Position=projectionMatrix*vec4(p.xy,p.z/u_z,1.); }`;
 export const COMPOSITE = `in vec2 q; out vec4 o; uniform sampler2D u_t; uniform bool u_hdr;` + SKY + `
 void main(){ vec4 c=texture(u_t,q*.5+.5); if(c.a<.002) discard; o=u_hdr?vec4(tone(c.rgb/c.a)*c.a,c.a):c; }`;
 

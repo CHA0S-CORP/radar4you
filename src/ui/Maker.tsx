@@ -13,7 +13,7 @@ function MakerCard() {
   const p = useApp((s) => s.exportParts), motion = useApp((s) => s.exportMotion), as = useApp((s) => s.exportAs), film = videoKind(), vol = useApp((s) => s.volume), sec = useApp((s) => !!s.section), scans = useApp((s) => s.frames.length);
   const snd = useApp((s) => (s.spot ? s.spot.sounding : s.sounding)), spot = useApp((s) => !!s.spot), cells = useApp((s) => shownFrame(s)?.cells), picked = useApp((s) => s.cell);
   const put = (k: keyof typeof p, v: boolean) => set({ exportParts: { ...p, [k]: v } }), best = cells?.find((c) => c.id === picked) ?? [...(cells ?? [])].sort((a, b) => b.vil - a.vil)[0], moves = p.map || (p.vol && !!vol) || (p.sec && sec), spin = p.vol && !!vol;
-  const storm = (v: boolean) => { put('vol', v); if (v && !vol && best) set({ volume: { at: best.rot > 0.7 ? [best.rotLat, best.rotLon] : [best.lat, best.lon], half: 35 } }); };
+  const storm = (v: boolean) => { put('vol', v); if (v && !vol && best) set({ volume: { at: best.rot > 0.7 ? [best.rotLat, best.rotLon] : [best.lat, best.lon], half: 45 } }); };
   return <section className="cr-welcome maker" aria-label="Save a picture or animation"><header><h2>Save a picture or animation</h2><IconButton n="close" label="Close" quiet onClick={() => set({ maker: false })} /></header>
       <Switch on={p.map} set={(v) => put('map', v)}>Map</Switch>
       <Switch on={p.scale && p.map} set={(v) => set({ exportParts: { ...p, scale: v, map: p.map || v } })}>Color scale</Switch>

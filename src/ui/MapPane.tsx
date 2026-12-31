@@ -75,7 +75,7 @@ export function MapPane({ i }: { i: number }) {
     const boxPart = (p: maplibregl.Point): 'move' | 'size' | null => { const v = app().volume; if (!v) return null; const dy = v.half / 111.195, dx = dy / Math.cos((v.at[0] * Math.PI) / 180), a = m.project([v.at[1] - dx, v.at[0] + dy]), b = m.project([v.at[1] + dx, v.at[0] - dy]); for (const x of [a.x, b.x]) for (const y of [a.y, b.y]) if (Math.hypot(x - p.x, y - p.y) < reach()) return 'size'; return p.x > a.x && p.x < b.x && p.y > a.y && p.y < b.y ? 'move' : null; };
     const nearLine = (p: maplibregl.Point, [q, r]: [LL, LL]) => { const a = m.project([q[1], q[0]]), b = m.project([r[1], r[0]]), l = Math.hypot(b.x - a.x, b.y - a.y) || 1, t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l / l; return t > 0 && t < 1 && Math.abs((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / l < reach() * 0.6; };
     const hitAt = (p: maplibregl.Point, slop = 0) => hits.current.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < q.r + slop).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-    const MIN = 8, MAX = 120;
+    const MIN = 8, MAX = 150;
     const ll = (e: { lngLat: maplibregl.LngLat }): LL => [e.lngLat.lat, e.lngLat.lng];
     const near = (p: maplibregl.Point, q: LL) => { const o = m.project([q[1], q[0]]); return Math.hypot(o.x - p.x, o.y - p.y) < reach(); };
     const down = (e: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
@@ -117,7 +117,7 @@ export function MapPane({ i }: { i: number }) {
     const up = (e?: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
       if (e && echo(e)) return; if (!drag) return; const d = drag; drag = null;
       if (d.kind === 'new' && !d.moved && d.seg !== 'volume') return point(e ? ll(e) : d.from, d.seg);
-      if (d.draft) set(d.draft); if (d.seg === 'volume' && d.kind === 'new' && !d.moved) set({ volume: { at: stormNear(d.from), half: app().volume?.half ?? 35 } });
+      if (d.draft) set(d.draft); if (d.seg === 'volume' && d.kind === 'new' && !d.moved) set({ volume: { at: stormNear(d.from), half: app().volume?.half ?? 45 } });
       finish();
     };
     /** A tap with the slice or ruler: the first sets A, the second B. */
@@ -127,7 +127,7 @@ export function MapPane({ i }: { i: number }) {
       const s = app(); first = { at, seg, back: { section: s.section, measure: s.measure } }; spent = performance.now(); drawing(true); set({ [seg]: [at, at] });
     };
     /** Enter on the focused map acts on its middle, so the tools work from the keyboard. */
-    const enter = (e: KeyboardEvent) => { if (e.key !== 'Enter') return; const c = m.getCenter(), at: LL = [c.lat, c.lng], tool = app().tool; e.preventDefault(); if (tool === 'section' || tool === 'measure') point(at, tool); else if (tool === 'volume') { set({ volume: { at, half: app().volume?.half ?? 35 } }); finish(); } else press(at, m.project(c)); };
+    const enter = (e: KeyboardEvent) => { if (e.key !== 'Enter') return; const c = m.getCenter(), at: LL = [c.lat, c.lng], tool = app().tool; e.preventDefault(); if (tool === 'section' || tool === 'measure') point(at, tool); else if (tool === 'volume') { set({ volume: { at, half: app().volume?.half ?? 45 } }); finish(); } else press(at, m.project(c)); };
     m.getCanvas().addEventListener('keydown', enter); m.getCanvas().setAttribute('aria-label', 'Map. Shift and the arrow keys move it, plus and minus zoom, Enter picks the middle.');
     m.on('touchcancel', undo);
     const quit = useApp.subscribe((s, p) => { if (s.tool !== p.tool && (s.tool === 'pan' ? !!first && !drag : !!first && first.seg !== s.tool)) undo(); });

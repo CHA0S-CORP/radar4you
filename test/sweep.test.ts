@@ -1,5 +1,8 @@
-import { expect, test } from 'vitest';
-import { swept } from '../src/radar/level2';
-const beams = (n: number, step: number, from = 200) => Array.from({ length: n }, (_, i) => (from + i * step) % 360);
-test('half a high-detail sweep is not a full circle', () => { expect(swept(beams(360, 0.5))).toBeCloseTo(180); expect(swept(beams(600, 0.5))).toBeCloseTo(300); });
-test('full circles count at either detail, in either direction', () => { expect(swept(beams(720, 0.5))).toBeGreaterThan(355); expect(swept(beams(360, 1))).toBeGreaterThan(355); expect(swept(beams(360, 1).reverse())).toBeGreaterThan(355); });
+import { expect, test, vi } from 'vitest';
+import type { Frame } from '../src/state';
+vi.mock('../src/engine/client', () => ({ engine: {}, engineEvents: {} }));
+const { sweepOf } = await import('../src/state');
+test('past slots show the first low scan, the newest live one its latest, and a picked one stays picked', () => {
+  const f = [{ id: 'a' }, { id: 'b' }] as Frame[], live = { mode: 'live' as const, frames: f, lesson: null, drill: false }, past = { ...live, mode: 'archive' as const }, any = { pass: -1 };
+  expect(sweepOf(past, any, f[0])).toBe(0); expect(sweepOf(past, any, f[1])).toBe(0); expect(sweepOf(live, any, f[0])).toBe(0); expect(sweepOf(live, any, f[1])).toBe(-1); expect(sweepOf(past, { pass: 2 }, f[1])).toBe(2);
+});

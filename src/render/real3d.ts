@@ -1,11 +1,12 @@
-import { BufferAttribute, BufferGeometry, Camera, Color, CustomBlending, Data3DTexture, DoubleSide, GLSL3, HalfFloatType, InterleavedBuffer, InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, LineSegments, MaxEquation, Mesh, NoBlending, OneFactor, OneMinusSrcAlphaFactor, OneMinusSrcColorFactor, RawShaderMaterial, RedFormat, RepeatWrapping, RGFormat, Scene, UnsignedByteType, WebGL3DRenderTarget, WebGLRenderer, WebGLRenderTarget, type BlendingDstFactor, type IUniform } from 'three';
+import { BufferAttribute, CanvasTexture, DataTexture, DataUtils, SRGBColorSpace, BufferGeometry, Camera, Color, CustomBlending, Data3DTexture, DoubleSide, GLSL3, HalfFloatType, InterleavedBuffer, InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, LineSegments, MaxEquation, Mesh, NoBlending, OneFactor, OneMinusSrcAlphaFactor, OneMinusSrcColorFactor, RawShaderMaterial, RedFormat, RepeatWrapping, RGFormat, Scene, UnsignedByteType, WebGL3DRenderTarget, WebGLRenderer, WebGLRenderTarget, type BlendingDstFactor, type IUniform } from 'three';
 import { boltVertices, filmStrike, makeBolt, pause, STRIKE, strokes, type Bolt } from './bolt';
 import { STILL, Stage, type Flash, type Sample, type Shot, type V3, type VolumeMode, type VolumeView } from './stage';
-import { BACKDROP, COMPOSITE, ENVELOPE, FLARE, GLOW, LIGHT, MARCH, NOISE, RESOLVE, SPARK, SPARK_V } from './storm';
+import { BACKDROP, COMPOSITE, ENVELOPE, FLARE, GLOW, LIGHT, LINE, MARCH, NOISE, RESOLVE, SPARK, SPARK_V } from './storm';
+import { heightAt, type Ground } from './terrain';
 import { UP_F, UP_SIZE, UP_V } from './updraft';
 
 const CLOUD: V3 = [144, 144, 72], SHADE: V3 = [104, 104, 64], NOISE_N = 64, BASE_KM = 1.6, HEAD = 'precision highp float;\nprecision highp int;\n';
-const QUAD = 'in vec2 a; out vec2 q; void main(){ q=a; gl_Position=vec4(a,0.,1.); }', LINE = 'in vec3 position; uniform mat4 projectionMatrix; void main(){ gl_Position=projectionMatrix*vec4(position,1.); }', INK = 'out vec4 o; void main(){ o=vec4(.8,.83,.92,1.)*.13; }';
+const QUAD = 'in vec2 a; out vec2 q; void main(){ q=a; gl_Position=vec4(a,0.,1.); }', INK = 'in float v; out vec4 o; void main(){ o=vec4(.8,.83,.92,1.)*.13*v; }';
 type Uniforms = Record<string, IUniform>;
 
 /** The Real view: the storm as a lit cloud over the ground, with lightning, drawn with three.js. The scene holds the sky and ground, the map lines, the cloud, and the bolt.
@@ -13,7 +14,7 @@ type Uniforms = Record<string, IUniform>;
 export class RealRenderer extends Stage {
   private gl: WebGLRenderer; private world = new Scene(); private bench = new Scene(); private lens = new Camera();
   /** Shared by all shaders, so each value is set once. */
-  private u: Uniforms = Object.fromEntries(['u_c', 'u_n', 'u_v', 'u_li', 'u_c0', 'u_z', 'u_half', 'u_top', 'u_base', 'u_l', 'u_lb', 'u_s', 'u_lc', 'u_zen', 'u_hor', 'u_amb', 'u_gnd', 'u_exp', 'u_night', 'u_eye', 'u_r', 'u_u', 'u_f', 'u_tan', 'u_cut', 'u_w', 'u_m', 'u_size', 'u_mix'].map((k) => [k, { value: null }]));
+  private u: Uniforms = Object.fromEntries(['u_c', 'u_n', 'u_v', 'u_li', 'u_c0', 'u_z', 'u_half', 'u_top', 'u_base', 'u_l', 'u_lb', 'u_s', 'u_lc', 'u_zen', 'u_hor', 'u_amb', 'u_gnd', 'u_exp', 'u_night', 'u_eye', 'u_r', 'u_u', 'u_f', 'u_tan', 'u_cut', 'u_w', 'u_m', 'u_size', 'u_mix', 'u_h0', 'u_h1', 'u_p0', 'u_p1', 'u_p2', 'u_gs', 'u_gmax'].map((k) => [k, { value: null }]));
   private mats: Record<'noise' | 'envelope' | 'light' | 'march' | 'resolve' | 'backdrop' | 'lines' | 'composite' | 'glow' | 'flare' | 'spark' | 'up', RawShaderMaterial>;
   private quad = new BufferGeometry(); private screen: Mesh; private ground: LineSegments; private flare: Mesh; private spark: Mesh; private up: Mesh;
   private vol: Data3DTexture | null = null; private noise: WebGL3DRenderTarget; private cloud: WebGL3DRenderTarget; private cloud0: WebGL3DRenderTarget; private shade: WebGL3DRenderTarget;
@@ -62,8 +63,25 @@ export class RealRenderer extends Stage {
     if (!this.vol || old!.width !== nx || old!.depth !== nz) { this.vol?.dispose(); const t = (this.vol = new Data3DTexture(data as Uint8Array<ArrayBuffer>, nx, nx, nz)); t.format = RGFormat; t.type = UnsignedByteType; t.minFilter = t.magFilter = LinearFilter; t.unpackAlignment = 1; this.u.u_v.value = t; } else this.vol.image = { data: data as Uint8Array<ArrayBuffer>, width: nx, height: nx, depth: nz };
     this.vol.needsUpdate = true;
   }
-  protected uploadLines() { this.ground.geometry.dispose(); const g = (this.ground.geometry = new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Float32Array(this.lines), 3)); this.ground.visible = this.lines.length > 0; }
+  protected uploadLines() { this.ground.geometry.dispose(); const g = (this.ground.geometry = new BufferGeometry()); g.setAttribute('position', new BufferAttribute(this.land ? this.draped() : new Float32Array(this.lines), 3)); this.ground.visible = this.lines.length > 0; }
+  private land: Ground | null = null; private landAt: [number, number] = [0, 0];
+  override setGround(g: Ground | null, at: [number, number]) {
+    if (g === this.land && at[0] === this.landAt[0] && at[1] === this.landAt[1]) return; const u = this.u, names = ['u_h0', 'u_h1', 'u_p0', 'u_p1', 'u_p2'];
+    if (g !== this.land) {
+      for (const k of names) { (u[k].value as { dispose(): void } | null)?.dispose(); u[k].value = null; } this.land = g;
+      if (g) {
+        g.heights.forEach((h, i) => { const t = new DataTexture(Uint16Array.from(h, (x) => DataUtils.toHalfFloat(x)), g.n[i], g.n[i], RedFormat, HalfFloatType); t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; u[names[i]].value = t; });
+        g.photos.forEach((c, i) => { const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = 4; u[names[i + 2]].value = t; });
+      }
+    }
+    this.landAt = at; this.lit = ''; this.lift = g ? (x, y) => { let h = 0; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) h = Math.max(h, this.hill(x + i * 0.07, y + j * 0.07)); return (h * this.zTop(this.view!)) / this.top; } : undefined; this.uploadLines(); this.touch();
+  }
+  /** Ground height in km at a place in the box. */
+  private hill(x: number, y: number) { const g = this.land; if (!g) return 0; const [s, ox, oy] = this.placed(g); return heightAt(g, x * s + ox, y * s + oy); }
+  private placed(g: Ground): V3 { const k = 111.195 / g.half; return [this.half / g.half, (this.landAt[1] - g.at[1]) * Math.cos((g.at[0] * Math.PI) / 180) * k, (this.landAt[0] - g.at[0]) * k]; }
   protected uploadRibbons() { this.up.geometry.dispose(); const b = new InterleavedBuffer(this.ribbons, UP_SIZE), g = (this.up.geometry = new BufferGeometry()); (['a', 'b', 's'] as const).forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(b, n === 's' ? 4 : 3, i * 3))); g.setDrawRange(0, this.ribbons.length / UP_SIZE); this.up.visible = this.ribbons.length > 0; }
+  /** Long border lines need more points to follow the hills. */
+  private draped() { const o: number[] = [], l = this.lines; for (let i = 0; i < l.length; i += 6) { const n = Math.ceil(Math.hypot(l[i + 3] - l[i], l[i + 4] - l[i + 1]) / 0.02) || 1, p = (f: number) => [0, 1, 2].map((k) => l[i + k] + (l[i + 3 + k] - l[i + k]) * f); for (let k = 0; k < n; k++) o.push(...p(k / n), ...p((k + 1) / n)); } return new Float32Array(o); }
   /** Fill a target with one shader. */
   private pass(m: RawShaderMaterial, to: WebGLRenderTarget | WebGL3DRenderTarget, layer = 0) { this.screen.material = m; this.gl.setRenderTarget(to as WebGLRenderTarget, layer); this.gl.render(this.bench, this.lens); if (this.fault) throw this.fault; }
   private size(t: WebGLRenderTarget, w: number, h: number) { if (t.width !== w || t.height !== h) t.setSize(w, h); return t; }
@@ -74,7 +92,7 @@ export class RealRenderer extends Stage {
   /** The cloud and its light are worked out once for each scan, level and sun, and then only looked up. */
   protected override prepare(s: Shot) {
     const v = this.view!, l = s.light, m = this.mats, k = s.z / this.top, [x, y] = [this.half, this.top];
-    this.set({ u_z: s.z, u_half: x, u_top: y, u_base: BASE_KM, u_l: l.dir, u_lb: [l.dir[0] / x, l.dir[1] / x, l.dir[2] * k], u_s: l.sun, u_lc: l.color, u_zen: l.zenith, u_hor: l.horizon, u_amb: l.ambient, u_gnd: l.ground, u_exp: l.exposure, u_night: l.night, u_eye: s.eye, u_r: s.r, u_u: s.u, u_f: s.look, u_tan: s.tan, u_cut: this.cut(), u_m: s.m, u_size: [s.w, s.h] });
+    this.set({ u_z: s.z, u_half: x, u_top: y, u_base: BASE_KM, u_l: l.dir, u_lb: [l.dir[0] / x, l.dir[1] / x, l.dir[2] * k], u_s: l.sun, u_lc: l.color, u_zen: l.zenith, u_hor: l.horizon, u_amb: l.ambient, u_gnd: l.ground, u_exp: l.exposure, u_night: l.night, u_eye: s.eye, u_r: s.r, u_u: s.u, u_f: s.look, u_tan: s.tan, u_cut: this.cut(), u_m: s.m, u_size: [s.w, s.h], u_gs: this.land ? this.placed(this.land) : [1, 0, 0], u_gmax: this.land ? ((this.land.max + 0.001) * s.z) / this.top : 0 });
     if (!this.noisy) { this.slices(m.noise, this.noise); this.noisy = true; this.u.u_n.value = this.noise.texture; }
     const a = `${this.rev}/${v.threshold}/${v.span}`, b = `${a}/${l.dir.map((q) => q.toFixed(3))}`;
     if (a !== this.baked) {
@@ -136,7 +154,7 @@ export class RealRenderer extends Stage {
     super.draw(v, samples, film);
   }
   protected free() {
-    clearTimeout(this.timer); this.turn++; const g = this.gl, c = this.canvas; for (const m of [...Object.values(this.mats), this.probe]) m.dispose(); for (const t of [this.noise, this.cloud, this.cloud0, this.shade, this.fresh, ...this.avg, this.glowing, this.tiny]) t.dispose(); for (const q of [this.quad, this.ground.geometry, this.spark.geometry, this.up.geometry]) q.dispose(); this.vol?.dispose(); g.dispose();
+    clearTimeout(this.timer); this.turn++; const g = this.gl, c = this.canvas; for (const m of [...Object.values(this.mats), this.probe]) m.dispose(); for (const t of [this.noise, this.cloud, this.cloud0, this.shade, this.fresh, ...this.avg, this.glowing, this.tiny]) t.dispose(); for (const q of [this.quad, this.ground.geometry, this.spark.geometry, this.up.geometry]) q.dispose(); this.vol?.dispose(); for (const k of ['u_h0', 'u_h1', 'u_p0', 'u_p1', 'u_p2']) (this.u[k].value as { dispose(): void } | null)?.dispose(); g.dispose();
     // Browsers allow few live contexts, so hand this one back. But only once the canvas is really gone: a hot reload keeps it, and a killed context would leave the next renderer blank for good.
     setTimeout(() => { if (!c.isConnected) g.forceContextLoss(); });
   }

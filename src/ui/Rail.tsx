@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { collected, isColumn, paletteLut, PRODUCTS, type Palette } from '../render/palettes';
-import { setPane, shownFrame, stepTilt, useApp } from '../state';
+import { setPane, shownFrame, stepTilt, sweepOf, useApp } from '../state';
 import { beamHeight, rangeAz, slantRange } from '../radar/geo';
 import { IconButton } from './bits';
 import { Term } from './guide';
@@ -27,7 +27,7 @@ function BeamFan() {
   const W = 180, H = 128, R = 230, T = 18, X = (s: number) => (s / R) * W, Y = (h: number) => H - (h / T) * H, col = isColumn(pane.product);
   const beams = useMemo(() => (info?.tilts ?? []).map((t) => { const pts: string[] = []; let end = [0, 0]; for (let s = 0; s <= R; s += 5) { const h = beamHeight(slantRange(s, t.el), t.el); if (h > T) break; pts.push(`${X(s).toFixed(1)},${Y(h).toFixed(1)}`); end = [X(s), Y(h)]; } return { el: t.el, pts: pts.join(' '), end }; }), [info]);
   let k = 0; info?.tilts.forEach((t, j) => { if (Math.abs(t.el - pane.el) < Math.abs(info.tilts[k].el - pane.el)) k = j; });
-  const tilt = info?.tilts[k], r = info && cursor ? rangeAz(info.site.lat, info.site.lon, ...cursor).s : null, hc = tilt && r !== null ? beamHeight(slantRange(r, tilt.el), tilt.el) : null;
+  const first = useApp((s) => sweepOf(s, { pass: -1 }, shownFrame(s) ?? undefined)), tilt = info?.tilts[k], usual = tilt && first < 0 ? tilt.passes - 1 : 0, r = info && cursor ? rangeAz(info.site.lat, info.site.lon, ...cursor).s : null, hc = tilt && r !== null ? beamHeight(slantRange(r, tilt.el), tilt.el) : null;
   return <div className="fan" data-tip="tilt">
     <header><span className="cr-readout"><b>{col ? 'All' : tilt ? tilt.el.toFixed(1) + '°' : '–'}</b><Term k="tilt">{col ? 'tilts' : 'tilt'}</Term></span><span className="grow" />{!phone && !guided && <IconButton n="radar" label={side ? 'Hide the side view of the tilts' : 'Show the side view of the tilts'} quiet aria-expanded={side} onClick={() => keepUi({ fan: !side })} />}<span><IconButton n="back" label="Lower tilt (down arrow)" quiet onClick={() => stepTilt(-1)} style={{ rotate: '-90deg' }} /><IconButton n="fwd" label="Higher tilt (up arrow)" quiet onClick={() => stepTilt(1)} style={{ rotate: '-90deg' }} /></span></header>
     {side && <svg viewBox={`-2 -6 ${W + 4} ${H + 20}`} role="group" aria-label="Tilts, side view">
@@ -38,6 +38,6 @@ function BeamFan() {
       <line x1="0" x2={W} y1={H} y2={H} stroke="var(--edge)" />{(mi ? [40, 80, 120] : [50, 100, 150, 200]).map((q) => <text key={q} x={X(mi ? q * 1.609344 : q)} y={H + 12} textAnchor="middle">{q}</text>)}<text x="0" y={H + 12}>{mi ? 'mi' : 'km'}</text>
     </svg>}
     {side && info && info.vcp > 0 && <p className="vcp">Scan pattern {info.vcp}, {info.tilts.length} {info.tilts.length === 1 ? 'tilt' : 'tilts'}{info.partial ? ' so far' : ''}</p>}
-    {tilt && !col && tilt.passes > 1 && <div className="passes" role="group" aria-label="Repeat scans of this tilt">{tilt.times.map((t, j) => <button key={t} aria-pressed={pane.pass === j || (pane.pass < 0 && j === tilt.passes - 1)} onClick={() => setPane({ pass: j === tilt.passes - 1 ? -1 : j, el: tilt.el })}>{hm(t)}</button>)}</div>}
+    {tilt && !col && tilt.passes > 1 && <div className="passes" role="group" aria-label="Repeat scans of this tilt">{tilt.times.map((t, j) => <button key={t} aria-pressed={pane.pass === j || (pane.pass < 0 && j === usual)} onClick={() => setPane({ pass: j === usual ? -1 : j, el: tilt.el })}>{hm(t)}</button>)}</div>}
   </div>;
 }

@@ -1,4 +1,5 @@
 /** Owns every decoded volume. The UI asks for grids, sections, 3D blocks and cells by frame id. */
+import { fillCone } from '../radar/cone';
 import { assemble, azLut, passesFor, tiltsOf } from '../radar/level2';
 import { cached, cacheInfo, clearCache, download, join, keep, request, type Priority } from './net';
 import { dealias } from '../radar/dealias';
@@ -272,7 +273,7 @@ function section(id: string, field: Field, a: [number, number], b: [number, numb
 
 /** RG8 block: R = reflectivity -10..80 dBZ, G = painted field normalised to lo..hi. Heights run 0..top.
  *  `motion` (m/s, east and north) is subtracted along each beam, turning ground-relative wind into storm-relative wind. */
-function block(id: string, field: Field, lat: number, lon: number, half: number, nx: number, nz: number, top: number, lo: number, hi: number, motion?: { u: number; v: number } | null) {
+function block(id: string, field: Field, lat: number, lon: number, half: number, nx: number, nz: number, top: number, lo: number, hi: number, motion?: { u: number; v: number } | null, /** Close the funnel over the radar, for the Real view. */ whole = false) {
   const e = entry(id), ref = sampler(e, 'REF'), fld = field === 'REF' ? null : sampler(e, field), { site } = e.v, out = new Uint8Array(nx * nx * nz * 2);
   const h1 = new Float64Array(40), v1 = new Float64Array(40), h2 = new Float64Array(40), v2 = new Float64Array(40);
   const c = Math.cos(lat * D2R);
@@ -291,6 +292,7 @@ function block(id: string, field: Field, lat: number, lon: number, half: number,
       out[q + 1] = p === p ? Math.max(1, Math.min(255, 1 + ((p - lo) / (hi - lo)) * 254)) : 0;
     }
   }
+  if (whole) { const el = Math.max(0, ...tiltsOf(e.v).map((t) => t.el)); if (el > 3) fillCone(out, nx, nz, half, top, (site.lon - lon) * 111.195 * c, (site.lat - lat) * 111.195, el); }
   // Light passes over reflectivity take the ribs between neighbouring beams off the 3D surface. They stay well inside one beam width, which grows with range.
   const beam = rangeAz(site.lat, site.lon, lat, lon).s * 0.0175, soft = Math.max(2, Math.min(5, Math.round(2 * ((beam * 0.3 * nx) / (2 * half)) ** 2)));
   const row = new Float32Array(nx);

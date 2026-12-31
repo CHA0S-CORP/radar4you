@@ -1,3 +1,4 @@
+import type { Ground } from './terrain';
 import { paletteLut, nativeRange, LUT_N, type Palette } from './palettes';
 import { lightFor, type Light } from './storm';
 
@@ -28,13 +29,13 @@ export type SetData = [data: Uint8Array, nx: number, nz: number, half: number, t
 
 /** Where the camera stands and what it sees. Vectors are in box units; `flat` is the view-projection, `m` the same with heights as 0..1 of the box. */
 export interface Camera3D { eye: V3; r: V3; u: V3; look: V3; tan: [number, number]; z: number; flat: Float32Array; m: Float32Array }
-export function cameraFor(v: VolumeView, z: number, w: number, h: number): Camera3D {
+export function cameraFor(v: VolumeView, z: number, w: number, h: number, /** Height of the ground at a place, all in box units. */ lift?: (x: number, y: number) => number): Camera3D {
   const real = v.mode === 'real', aim = z * (real ? 0.6 : 0.38), pitch = real ? v.pitch : Math.max(0.03, v.pitch), cp = Math.cos(pitch), ty = Math.tan(0.36), tx = (ty * w) / h, flat = new Float32Array(16);
     // A tall, narrow dock sees less to each side than up and down: step back until the whole box fits
     // The Real box also gets room for its height: a small box over a tall storm is a tower
     const dist = v.dist * Math.max(1, (real ? 0.36 : 0.46) / tx, real ? z / 1.5 : 0);
     // Below level, the Real camera sinks to the ground whatever the zoom, stretch or box size, instead of hanging somewhere in between
-    const rise = real && pitch < 0 ? (aim - 0.012) * Math.max(-1, pitch / 0.19) : dist * Math.sin(pitch), eye: V3 = [dist * cp * Math.sin(v.yaw), -dist * cp * Math.cos(v.yaw), Math.max(0.012, aim + rise)], f = norm([-eye[0], -eye[1], aim - eye[2]]), r = norm(cross(f, [0, 0, 1])), u = cross(r, f), near = 0.02, far = 80;
+    const rise = real && pitch < 0 ? (aim - 0.012) * Math.max(-1, pitch / 0.19) : dist * Math.sin(pitch), ex = dist * cp * Math.sin(v.yaw), ey = -dist * cp * Math.cos(v.yaw), eye: V3 = [ex, ey, Math.max(0.012 + (lift?.(ex, ey) ?? 0), aim + rise)], f = norm([-eye[0], -eye[1], aim - eye[2]]), r = norm(cross(f, [0, 0, 1])), u = cross(r, f), near = 0.02, far = 80;
     // Column-major view-projection from the same camera basis the ray marcher uses
     const A = (far + near) / (far - near), B = (-2 * far * near) / (far - near), er = -dot(eye, r), eu = -dot(eye, u), ef = -dot(eye, f);
     flat.set([r[0] / tx, u[0] / ty, A * f[0], f[0], r[1] / tx, u[1] / ty, A * f[1], f[1], r[2] / tx, u[2] / ty, A * f[2], f[2], er / tx, eu / ty, A * ef + B, ef]);
@@ -106,6 +107,9 @@ export abstract class Stage {
   private shift(s: number, dx: number, dy: number, sz: number) { const m = this.was; if (!m) return; for (let i = 0; i < 4; i++) { m[12 + i] += m[i] * dx + m[4 + i] * dy; m[i] *= s; m[4 + i] *= s; m[8 + i] *= sz; } }
   /** Ribbons for likely updrafts, from updraftVertices. */
   setUpdrafts(v: Float32Array) { if (!v.length && !this.ribbons.length) return; this.ribbons = v; if (this.lost) return; this.uploadRibbons(); this.touch(); /* labels are otherwise placed only when the camera moves */ if (this.view && this.was) this.onDraw?.(); }
+  /** Height of the ground, where there is any. */ protected lift?: (x: number, y: number) => number;
+  /** Real ground for a box there, or none. Only the Real view shows it. */
+  setGround(_g: Ground | null, _at: [number, number]) {}
   /** Border segments on the ground, in box units (-1..1). */
   setLines(segs: number[]) { this.lines = segs; if (this.lost) return; this.uploadLines(); this.touch(); }
   /** Lightning inside the storm, at most 16. A flash not shown before pulses gently at most twice, then settles to a faint glow. Ones already there just stay, and under Reduce Motion everything only glows. */
@@ -165,7 +169,7 @@ export abstract class Stage {
   draw(v: VolumeView, samples = 1, _film?: number | null) { this.view = v; this.n = this.k = 0; this.changed = this.fadeAt = -1e9; if (!this.lost) this.guard(() => { for (let i = 0; i < samples; i++) this.frame(Infinity); }); }
 
   private frame(now: number): boolean {
-    const v = this.view!, w = this.canvas.width, h = this.canvas.height, flick = this.flashList.length > 0 && v.mode === 'cloud' && now - this.flashAt < FLICKER, live = now - this.changed < SETTLE || flick, fading = now - this.fadeAt < SETTLE, step = Math.max(0, Math.min(34, now - this.frameAt)), real = v.mode === 'real', c = cameraFor(v, this.zTop(v), w, h); this.frameAt = now; this.m = c.flat;
+    const v = this.view!, w = this.canvas.width, h = this.canvas.height, flick = this.flashList.length > 0 && v.mode === 'cloud' && now - this.flashAt < FLICKER, live = now - this.changed < SETTLE || flick, fading = now - this.fadeAt < SETTLE, step = Math.max(0, Math.min(34, now - this.frameAt)), real = v.mode === 'real', c = cameraFor(v, this.zTop(v), w, h, this.lift); this.frameAt = now; this.m = c.flat;
     // Did the camera move since the last picture? If so the average is carried along with it
     const moved = !this.was || c.flat.some((x, i) => Math.abs(x - this.was![i]) > 1e-6), shot: Shot = { ...c, now, w, h, live, fading, flick, moved, step, light: lightFor(v.sun) }; if (moved || this.n === 0) this.onDraw?.();
     // Shell and Cloud have no noise to average away while turning, so there each picture stands alone and stays crisp
