@@ -1,3 +1,4 @@
+import { boxScan, cutScan, dueTime } from '../nearer';
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
 import { givesAway, isColumn, isLabel, product } from '../render/palettes';
 import { currentFrame, shownFrame, windSounding, hazardsReady, loadWhole, useApp } from '../state';
@@ -90,7 +91,7 @@ const SPIN = 48;
 function matches(id: string): boolean {
   const s = useApp.getState(), p = parts(), f = s.frames[s.index], at = String(f?.info?.time); if (f?.id !== id || f.state !== 'ready') return false;
   if (p.snd && s.radarWind && s.vadBusy) return false; if (p.map) for (let i = 0; i < s.layout; i++) { const d = drawn.get(i); if (!maps[i] || d?.want !== paneKey(s, i) || d.scan !== id) return false; }
-  return (!p.vol || (scene()?.dataset.time === at && !!stage3d.current?.idle())) && (!p.sec || slice()?.dataset.time === at);
+  return (!p.vol || (scene()?.dataset.time === dueTime(boxScan.use.getState(), at) && !!stage3d.current?.idle())) && (!p.sec || slice()?.dataset.time === dueTime(cutScan.use.getState(), at));
 }
 /** Load a scan and put it on every chosen view. Returns why that failed, or null once all of them show it. */
 async function show(id: string, live: boolean): Promise<Why | null> {

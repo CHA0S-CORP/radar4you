@@ -94,6 +94,12 @@ Press **10 more** at either end of the time bar to load more scans.
 ## Look inside a storm
 
 - **3D:** press **3D**, then drag a square over a storm, or click one. Drag the picture to turn it. **Real** shows what the storm might look like from the ground, with flashes where a satellite saw lightning. The look of the cloud and the shape of each bolt are made up. The ground is real: aerial photos and elevation, though not from the day of the storm. A radar cannot look straight up, so the gap in the cloud right over it is filled in from the echo around it. **Shell** and **Cloud** show only what was measured.
+
+What falls below the cloud follows the measurements: rain is as thick as the rain rate near the ground, hail and snow are paler, and the base is darker where the column holds more water (VIL). Rain that dries up on its way down ends in the air. The rain is drawn thinner than it would really look, evenly everywhere, so it does not hide the storm. Its streaks are made up.
+
+From one scan to the next the storm glides along the way it moved. Between two scans that is an estimate, not a measurement. Scans more than 15 minutes apart do not glide, and nothing does when your device asks for reduced motion.
+
+When the box or a slice is far from the selected radar, a closer radar's scan is used, and its name is shown.
   - **Adjust**, then **Follow the storm** keeps the square on the same storm from scan to scan. Drag the square to change where the storm sits in it.
   - **Updraft** draws arrows where the radar sees signs of strong rising air: a ZDR column or a weak echo vault. Radar does not measure rising air directly, so this is an estimate, and no arrows does not mean no updraft.
 - **Slice:** press **Slice** and drag across a storm, or click two points, to see it from the side.

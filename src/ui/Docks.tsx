@@ -1,4 +1,6 @@
 import { offset } from '../follow';
+import type { Fall } from '../radar/fall';
+import { boxScan, cutScan } from '../nearer';
 import { covers, loadGround, type Ground } from '../render/terrain';
 import { saveData } from './App';
 import { Grip } from './Grip';
@@ -23,7 +25,8 @@ import { when } from '../time';
 function Grow() { const big = useUi((s) => s.big); return <IconButton n={big ? 'shrink' : 'grow'} label={big ? 'Show the map' : 'Fill the screen'} onClick={() => useUi.setState({ big: !big })} />; }
 function Swap() { const both = useApp((s) => !!s.volume && !!s.section), front = useUi((s) => s.front), phone = useCompact(); return phone && both ? <Seg label="View" value={front} options={[['vol', '3D'], ['sec', 'Slice']]} onChange={(front) => useUi.setState({ front })} /> : null; }
 
-const useVolume = () => useApp(volumeFrame);
+/** The scan a view is made from: the selected radar's, or that of one much closer to the place. */
+function useVolume(from: typeof boxScan) { const own = useApp(volumeFrame), n = from.use(), other = n.radar && !n.failed ? n.radar : null; return { frame: other ? n.frame : own, other, got: n.got }; }
 /** Oldest a flash may be, and the newest, against the end of the scan on screen. */
 const FLASH_AGE = 260000, FLASH_AHEAD = 60000;
 const paintable = (id: ReturnType<typeof product>['id']) => (isColumn(id) || isLabel(id) ? 'REF' : id);
@@ -54,9 +57,9 @@ export function VolumeDock() {
 }
 function VolumeView3D({ flashes = NO_FLASHES, start, again }: { flashes?: Flash[]; start?: Camera; again: (v: Camera) => void }) {
   const root = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), rd = useRef<Stage>(null), fed = useRef<{ data: SetData; lines: number[] } | null>(null), moved = useRef(false);
-  const vol = useApp((s) => s.volume)!, frame = useVolume(), pid = useApp((s) => paintable(s.panes[s.active].product)), pals = useApp((s) => s.palettes), motion = useApp((s) => s.motion), envRev = useApp((s) => s.envRev), mi = useApp((s) => s.imperial), playing = useApp((s) => s.playing);
+  const vol = useApp((s) => s.volume)!, { frame, other, got } = useVolume(boxScan), home0 = useApp((s) => s.station), pid = useApp((s) => paintable(s.panes[s.active].product)), pals = useApp((s) => s.palettes), motion = useApp((s) => s.motion), envRev = useApp((s) => s.envRev), mi = useApp((s) => s.imperial), playing = useApp((s) => s.playing);
   const [v, setV] = useState<Camera>(start ?? { ...HOME, exag: 1.6, mode: 'shell', clip: 0, clipYaw: 0 }), [level, setLevel] = useState<Partial<Record<VolumeMode, number>>>({}), [auto, setAuto] = useState(SHOWN), [hour, setHour] = useState<number | null>(null), [err, setErr] = useState(''), [marks, setMarks] = useState<{ x: number; y: number; t: string; up?: boolean }[]>([]), [knobs, setKnobs] = useState(true);
-  const [shown, setShown] = useState<{ time: number; echo: Echo; data: Uint8Array; nx: number; at: [number, number]; half: number } | null>(null), [slow, setSlow] = useState(false), [trouble, setTrouble] = useState<{ m: string; stuck: boolean } | null>(null), [building, setBuilding] = useState(false), [tries, setTries] = useState(0), [seen, setSeen] = useState<boolean | null>(null), real = v.mode === 'real', threshold = level[v.mode] ?? auto[v.mode];
+  const [shown, setShown] = useState<{ time: number; echo: Echo; data: Uint8Array; nx: number; at: [number, number]; half: number; from: string; most?: Fall['most']; snow?: boolean } | null>(null), [slow, setSlow] = useState(false), [trouble, setTrouble] = useState<{ m: string; stuck: boolean } | null>(null), [building, setBuilding] = useState(false), [tries, setTries] = useState(0), [seen, setSeen] = useState<boolean | null>(null), real = v.mode === 'real', threshold = level[v.mode] ?? auto[v.mode];
   const phone = useCompact(); useReturnFocus();
   const scan = shown?.time ?? frame?.info?.time ?? 0, sun = useMemo(() => sunPosition(hour === null ? scan : atSolarHour(scan, vol.at[1], hour), vol.at[0], vol.at[1]), [scan, hour, vol.at[0], vol.at[1]]);
   const view = useMemo<VolumeView>(() => ({ ...v, threshold, sun, span: auto.span }), [v, threshold, sun, auto.span]), units = useRef(mi); units.current = mi;
@@ -125,20 +128,22 @@ function VolumeView3D({ flashes = NO_FLASHES, start, again }: { flashes?: Flash[
     const rush = playing || (useApp.getState().making === null && performance.now() - asked.current < 250); asked.current = performance.now();
     const job = async (nx: number) => {
       const p = product(pid), pal = pals[pid], [lo, hi] = nativeRange(pal), { at, half } = vol;
-      const d = await engine.block(frame.id, p.field, at[0], at[1], half, nx, 72, 18, lo, hi, uv && motionUV(uv), real), b = await loadBorders().catch(() => null);
+      if (other) await boxScan.whole(frame);
+      const d = await engine.block(frame.id, p.field, at[0], at[1], half, nx, 72, 18, lo, hi, uv && motionUV(uv), real), fall = real ? await engine.fall(frame.id, at[0], at[1], half) : null, b = await loadBorders().catch(() => null);
       if (closed.current) return;
       const k = Math.cos(at[0] * D2R) * 111.195, out: number[] = [];
       if (b) for (const line of [...b.counties.coordinates, ...b.states.coordinates]) for (let i = 1; i < line.length; i++) { const x0 = ((line[i - 1][0] - at[1]) * k) / half, y0 = ((line[i - 1][1] - at[0]) * 111.195) / half, x1 = ((line[i][0] - at[1]) * k) / half, y1 = ((line[i][1] - at[0]) * 111.195) / half; const c = clip(x0, y0, x1, y1); if (c) out.push(c[0], c[1], 0.002, c[2], c[3], 0.002); }
       // A new box picks its own starting levels. From scan to scan they hold still, so a loop shows the storm change and not the setting, unless nothing would show.
       const echo = echoIn(d, nx), box = `${useApp.getState().boxStorm?.id ?? at}/${half}`, q = tuned.current, was = q.at, best = { shell: startLevel('shell', echo), cloud: startLevel('cloud', echo), real: startLevel('real', echo) }, span = cloudSpan(echo, best.real);
       if (echo.peak > 5) { const same = q.box === box, pick = (m: VolumeMode) => (same ? visible(m, was[m], echo) : Math.abs(best[m] - was[m]) < 3 && visible(m, was[m], echo)) ? was[m] : best[m]; q.box = box; q.at = { shell: pick('shell'), cloud: pick('cloud'), real: pick('real'), span: same && visible('real', was.real, echo) ? was.span : Math.abs(span - was.span) < 4 ? was.span : span }; if (q.at.span !== was.span || q.at.shell !== was.shell || q.at.cloud !== was.cloud || q.at.real !== was.real) setAuto(q.at); }
-      fed.current = { data: [d, nx, 72, half, 18, pal, pals.REF, p.id === 'REF', /* A followed storm stays put in the box, so its last picture must not slide along with the ground */ useApp.getState().boxStorm ? undefined : at], lines: out }; rd.current?.setData(...fed.current.data); if (lands.current) rd.current?.setGround(lands.current, at); rd.current?.setLines(out); setShown({ time: frame.info!.time, echo, data: d, nx, at, half });
+      fed.current = { data: [d, nx, 72, half, 18, pal, pals.REF, p.id === 'REF', /* A followed storm stays put in the box, so its last picture must not slide along with the ground */ useApp.getState().boxStorm ? undefined : at, { time: frame.info!.time, fall }], lines: out }; rd.current?.setData(...fed.current.data); if (lands.current) rd.current?.setGround(lands.current, at); rd.current?.setLines(out); setShown({ time: frame.info!.time, echo, data: d, nx, at, half, from: other?.id ?? home0, most: fall?.most, snow: !!fall && fall.freeze !== null && fall.freeze < 0.3 });
     };
     // While the box is being dragged or the loop is running, a coarser block keeps up; sharpen once things settle
     want.current = async () => { await job(rush ? 128 : fine); if (rush && !playing) want.current ??= () => job(fine); };
     void pump();
   }, [frame?.id, frame?.rev, pid, pals, vol.at[0], vol.at[1], vol.half, envRev, playing, uv, tries, real]);
 
+  const lowest = useMemo(() => { const t = frame?.info?.tilts, s = frame?.info?.site; if (!t?.length || !s) return 0; const d = Math.max(0, rangeAz(s.lat, s.lon, ...vol.at).s - vol.half), el = Math.min(...t.map((x) => x.el)); return beamHeight(slantRange(d, el), el); }, [frame?.info, vol.at[0], vol.at[1], vol.half]);
   // What the radar could not see here, in plain words: the highest and lowest beams over the middle of the box
   const gap = useMemo(() => {
     const t = frame?.info?.tilts, s = frame?.info?.site; if (!t?.length || !s) return '';
@@ -151,12 +156,13 @@ function VolumeView3D({ flashes = NO_FLASHES, start, again }: { flashes?: Flash[
   // Never leave an empty box unexplained: say what is missing, and offer the way out
   const now = useApp((s) => currentFrame(s)), any = useApp((s) => s.frames.length > 0), listing = useApp((s) => s.status), problem = useApp((s) => s.problem), cells = useApp((s) => shownFrame(s)?.cells ?? s.frames.findLast((f) => f.cells)?.cells);
   const left = useMemo(() => { if (!shown || v.clip <= 0) return shown?.echo; const nx = -Math.sin(v.clipYaw), ny = Math.cos(v.clipYaw), c = (Math.abs(nx) + Math.abs(ny)) * (2 * v.clip - 1); return echoIn(shown.data, shown.nx, (x, y) => x * nx + y * ny >= c); }, [shown, v.clip, v.clipYaw]);
-  const old = !!shown && !frame && !!now && Math.abs(shown.time - now.time) > APART;
+  const old = !!shown && !frame && ((!!now && Math.abs(shown.time - now.time) > APART) || (!!other && shown.from !== other.id));
   const say = ((): { t: string; go?: [string, () => void]; bar?: number; bad?: boolean } | null => {
     if (trouble) return { t: trouble.m, bad: true, go: trouble.stuck ? ['Try again', () => again(v)] : undefined };
     if (err) return pid !== 'REF' && /not in this scan/.test(err) ? { t: `This scan has no ${product(pid).name.toLowerCase()} to paint with.`, bad: true, go: ['Paint with reflectivity', () => setPane({ product: 'REF' })] } : { t: `This scan could not be turned into 3D. ${err}`, bad: true, go: ['Try again', () => { setErr(''); void fill(); setTries((n) => n + 1); }] };
     if (!shown || old) {
       if (frame) return { t: 'Building the storm' };
+      if (other) return { t: `Loading the scan from ${other.id}, ${other.name}, which is closer to this box`, bar: got };
       if (now?.state === 'failed') return { t: `This scan could not be loaded. ${now.error ?? ''}`, bad: true, go: ['Try again', () => retryFailed(now.id)] };
       if (!any && problem && !listing) return { t: problem, bad: true };
       // While the newest scan is still being made, the one before it is what we wait for
@@ -172,9 +178,10 @@ function VolumeView3D({ flashes = NO_FLASHES, start, again }: { flashes?: Flash[
     if (visible(v.mode, threshold, left!) && !real && moved.current) return { t: 'The storm is outside the picture.', go: ['Reset the view', () => { moved.current = false; set(home()); }] };
     if (p > 5 && real) return { t: `The echo here is too weak or too low to draw as a cloud. The strongest is ${p} dBZ.`, go: ['Show it as a shell', () => { setLevel((x) => ({ ...x, shell: undefined })); setV((x) => ({ ...x, mode: 'shell', ...(moved.current ? {} : HOME) })); }] };
     const near = cells?.length ? cells.map((c) => ({ c, d: rangeAz(...vol.at, c.lat, c.lon).s })).sort((a, b) => a.d - b.d)[0].c : null;
+    if (p <= 5 && lowest > 3) return { t: `No radar sees low enough here to show rain in 3D. The lowest beam passes ${mi ? `${Math.round(lowest * 3.28084)} kft` : `${lowest.toFixed(0)} km`} up.` };
     return { t: p > 5 && p < 30 ? `Only specks of weak echo in this box, up to ${p} dBZ.` : `The radar sees no rain or storm in this box at ${when(shown.time)}.`, go: near ? ['Go to the nearest storm', () => useApp.setState({ volume: { ...vol, at: [near.lat, near.lon] } })] : undefined };
   })();
-  const whole = shown && now?.info?.partial && now.live && frame && frame.id !== now.id;
+  const whole = shown && !other && now?.info?.partial && now.live && frame && frame.id !== now.id;
 
   const ptr = useRef(new Map<number, [number, number]>()), set = (p: Partial<Camera>) => setV((x) => ({ ...x, ...p })), zoom = (f: number) => setV((x) => ({ ...x, dist: Math.max(1.2, Math.min(8, x.dist * f)) }));
   const mode = (m: VolumeMode) => setV((x) => ({ ...x, ...(moved.current ? {} : m === 'real' ? fromGround(sun) : HOME), mode: m }));
@@ -190,11 +197,11 @@ function VolumeView3D({ flashes = NO_FLASHES, start, again }: { flashes?: Flash[
         onKeyDown={(e) => { const go: Record<string, () => void> = { ArrowLeft: () => set({ yaw: v.yaw + 0.1 }), ArrowRight: () => set({ yaw: v.yaw - 0.1 }), ArrowUp: () => set({ pitch: Math.min(1.54, v.pitch + 0.08) }), ArrowDown: () => set({ pitch: Math.max(low, v.pitch - 0.08) }), '+': () => zoom(0.9), '=': () => zoom(0.9), '-': () => zoom(1.1), Home: () => set(home()) }; if (!go[e.key] || e.metaKey || e.ctrlKey) return; moved.current = e.key !== 'Home'; go[e.key](); e.preventDefault(); e.stopPropagation(); }} />
       {marks.map((m, i) => <span key={m.t + i} className={m.up ? 'ht up' : 'ht'} style={{ left: m.up ? `${m.x * 100}%` : `max(48px, ${m.x * 100}%)`, top: `${m.y * 100}%` }}>{m.t}</span>)}
       {say && <div className="say cr-note" role={say.bad ? 'alert' : 'status'}><span><Say>{say.t}</Say></span>{say.bar !== undefined && <progress value={say.bar} aria-label="Loaded" />}{say.go && <button className="cr-btn" onClick={say.go[1]}>{say.go[0]}</button>}</div>}
-      <p className="why">{shown && !old && <><span className="t-low">{when(shown.time)}</span>{!frame ? <span>Waiting for the rest of this scan. Showing {when(shown.time)}.</span> : slow && <span>Updating</span>}{whole && <span>Newest whole scan. The next one is still being made.</span>}{gap && <span>{gap}</span>}{real && !say && <span>Cloud estimated from radar echo; {under ? 'fine detail is illustrative. Ground: USGS photos and public elevation data' : 'fine detail and ground are illustrative'}{flashes.length > 0 ? `. ${flashes.length === 16 ? '16 or more' : flashes.length} real lightning ${flashes.length === 1 ? 'flash' : 'flashes'} at the time of this scan${matchMedia('(prefers-reduced-motion: reduce)').matches ? '' : ', replayed in turn'}. Bolt shape and height are illustrative` : ''}</span>}</>}</p>
+      <p className="why">{shown && !old && <><span className="t-low">{when(shown.time)}</span>{!frame ? <span>Waiting for the rest of this scan. Showing {when(shown.time)}.</span> : slow && <span>Updating</span>}{whole && <span>Newest whole scan. The next one is still being made.</span>}{other && shown.from === other.id && <span>From {other.id}, {other.name}, which is closer to this box</span>}{gap && <span>{gap}</span>}{real && !say && !practice && shown.most && shown.most.rain >= 0.3 && <span>{shown.snow ? 'Falls as snow: the air is freezing down to the ground' : <>Rain up to {mi ? `${(shown.most.rain / 25.4).toFixed(shown.most.rain < 12 ? 2 : 1)} in/h` : `${shown.most.rain.toFixed(shown.most.rain < 10 ? 1 : 0)} mm/h`}, water aloft (VIL) up to {Math.round(shown.most.vil)} kg/m²{shown.most.hail >= 6 ? `, hail up to ${mi ? `${(shown.most.hail / 25.4).toFixed(1)} in` : `${Math.round(shown.most.hail)} mm`}` : ''}</>}</span>}{real && !say && <span>Cloud estimated from radar echo; {under ? 'fine detail is illustrative. Ground: USGS photos and public elevation data' : 'fine detail and ground are illustrative'}{flashes.length > 0 ? `. ${flashes.length === 16 ? '16 or more' : flashes.length} real lightning ${flashes.length === 1 ? 'flash' : 'flashes'} at the time of this scan${matchMedia('(prefers-reduced-motion: reduce)').matches ? '' : ', replayed in turn'}. Bolt shape and height are illustrative` : ''}</span>}</>}</p>
     </div>
     {knobs && <div className="knobs">
       {!practice && <div className="ways"><Switch on={follows} set={(boxFollows) => useApp.setState({ boxFollows })} hint={!follows ? 'The box moves along with it' : storm?.gone ? `Storm ${storm.id} is not in this scan` : storm ? `Following storm ${storm.id}` : 'No tracked storm in this box'}>Follow the storm</Switch>
-        <Switch on={rising} set={(updrafts) => useApp.setState({ updrafts })} hint={!rising ? 'Arrows where the radar sees signs of one' : ups.length ? `Estimated from a ${[...new Set(ups.flatMap((u) => u.by))].map((k) => (k === 'BWER' ? 'weak echo vault' : 'ZDR column')).join(' and a ')}` : frame?.signatures ? `No sign of one in this box. ${frame.signatures.cannot.join(' ')}` : sureOf}>Updraft</Switch></div>}
+        <Switch on={rising} set={(updrafts) => useApp.setState({ updrafts })} hint={!rising ? 'Arrows where the radar sees signs of one' : ups.length ? `Estimated from a ${[...new Set(ups.flatMap((u) => u.by))].map((k) => (k === 'BWER' ? 'weak echo vault' : 'ZDR column')).join(' and a ')}` : frame?.signatures ? `No sign of one in this box. ${frame.signatures.cannot.join(' ')}` : other ? 'Looking for signatures.' : sureOf}>Updraft</Switch></div>}
       {real && <label>Time of day<span>{hour === null ? 'As scanned' : clock(hour)}</span><input className="cr-range" type="range" min={0} max={24} step={0.25} value={hour ?? solarHour(scan, vol.at[1])} onChange={(e) => setHour(+e.target.value)} title="Local sun time. Moves the sun, not the storm." /></label>}
       <label>{v.mode === 'shell' ? 'Surface at' : real ? 'Cloud from' : 'Hide below'}<span>{threshold} dBZ</span><input className="cr-range" type="range" min={real ? 0 : 5} max={real ? 40 : 70} value={threshold} onChange={(e) => setLevel((x) => ({ ...x, [v.mode]: +e.target.value }))} /></label>
       <label>Slice from the front<span>{Math.round(v.clip * 100)}%</span><input className="cr-range" type="range" min={0} max={0.95} step={0.01} value={v.clip} onPointerDown={() => set({ clipYaw: v.yaw })} onChange={(e) => set({ clip: +e.target.value, ...(v.clip === 0 && { clipYaw: v.yaw }) })} /></label>
@@ -210,7 +217,7 @@ function clip(x0: number, y0: number, x1: number, y1: number): number[] | null {
 }
 
 export function SectionDock() {
-  const line = useApp((s) => s.section)!, frame = useVolume(), pid = useApp((s) => paintable(s.panes[s.active].product)), pals = useApp((s) => s.palettes), motion = useApp((s) => s.motion), envRev = useApp((s) => s.envRev), mi = useApp((s) => s.imperial), snd = useApp((s) => s.sounding);
+  const line = useApp((s) => s.section)!, { frame, other } = useVolume(cutScan), pid = useApp((s) => paintable(s.panes[s.active].product)), pals = useApp((s) => s.palettes), motion = useApp((s) => s.motion), envRev = useApp((s) => s.envRev), mi = useApp((s) => s.imperial), snd = useApp((s) => s.sounding);
   const cv = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), last = useRef<Awaited<ReturnType<typeof engine.section>>>(null), busy = useRef(false), again = useRef(false), [top, setTop] = useState(18), [beams, setBeams] = useState(false), [tip, setTip] = useState(''), shot = useRef(''), [rev, setRev] = useState(0);
   const len = useMemo(() => rangeAz(...line[0], ...line[1]), [line]), def = product(pid), pal = pals[pid] ?? DEFAULTS[pid], phone = useCompact(), bar = useRef<HTMLDivElement>(null), [barH, setBarH] = useState(32), M = { l: 54, r: 14, t: Math.max(46, barH + 18), b: 26 };
   useReturnFocus();
@@ -220,7 +227,7 @@ export function SectionDock() {
   useEffect(() => { const ro = new ResizeObserver(() => setRev((r) => r + 1)); ro.observe(box.current!); const rb = new ResizeObserver(() => setBarH(bar.current?.offsetHeight ?? 32)); rb.observe(bar.current!); if (compact()) useApp.setState({ tab: null }); return () => { ro.disconnect(); rb.disconnect(); }; }, []);
   useEffect(() => {
     let dead = false;
-    const run = async () => { if (!frame) return; if (busy.current) { again.current = true; return; } busy.current = true; const l = useApp.getState().section; if (l) { const time = String(frame.info?.time); last.current = await engine.section(frame.id, def.field, l[0], l[1], 480, 180, top).catch(() => null); shot.current = last.current ? time : ''; if (!dead) setRev((r) => r + 1); } busy.current = false; if (again.current) { again.current = false; void run(); } };
+    const run = async () => { if (!frame) return; if (busy.current) { again.current = true; return; } busy.current = true; const l = useApp.getState().section; if (l) { const time = String(frame.info?.time); if (other) await cutScan.whole(frame).catch(() => null); last.current = await engine.section(frame.id, def.field, l[0], l[1], 480, 180, top).catch(() => null); shot.current = last.current ? time : ''; if (!dead) setRev((r) => r + 1); } busy.current = false; if (again.current) { again.current = false; void run(); } };
     void run(); return () => { dead = true; };
   }, [frame?.id, frame?.rev, def.field, line, top, envRev]);
   useEffect(() => {
@@ -243,6 +250,6 @@ export function SectionDock() {
   const read = (e: React.PointerEvent<HTMLCanvasElement>) => { const g = last.current, r = e.currentTarget.getBoundingClientRect(), fx = (e.clientX - r.left - M.l) / (r.width - M.l - M.r), fy = (e.clientY - r.top - M.t) / (r.height - M.t - M.b); if (!g || fx < 0 || fx > 1 || fy < 0 || fy > 1) return setTip(''); const v = val(g, Math.min(g.w - 1, Math.round(fx * (g.w - 1))), Math.min(g.h - 1, Math.floor(fy * g.h))), h = (1 - fy) * top; setTip(`${v === v ? v.toFixed(def.digits) + ' ' + pal.units : 'No echo'} at ${mi ? (h * 3.28084).toFixed(1) + ' kft' : h.toFixed(1) + ' km'}`); useApp.setState({ cursor: along(fx) }); };
   return <div className="dock section" ref={box}><Grip of="sec" name="Size of the slice" />
     <canvas ref={cv} style={{ cursor: 'crosshair' }} onPointerLeave={(e) => { if (e.pointerType === 'touch') return; setTip(''); useApp.setState({ cursor: null }); }} onPointerDown={(e) => { if (e.pointerType === 'touch') read(e); }} onPointerMove={read} />
-    <div className="bar" ref={bar}><Swap /><h2>{def.name} from A to B{frame && `, ${when(frame.info!.time)}`}</h2><span className="cr-readout"><span style={{ color: 'var(--cloud)' }}>{tip}</span></span><button className="cr-btn" aria-pressed={beams} onClick={() => setBeams(!beams)}>{phone ? 'Beams' : 'Show beams'}</button><Seg label="Height" value={top} options={[[6, 'Low'], [12, 'Mid'], [18, 'Full']]} onChange={setTop} /><Grow /><IconButton n="close" className="cr-icon shut" label="Close cross-section" onClick={() => useApp.setState({ section: null })} /></div>
+    <div className="bar" ref={bar}><Swap /><h2>{def.name} from A to B{frame && `, ${when(frame.info!.time)}`}{other && `${frame ? ', from' : ', loading'} ${other.id}`}</h2><span className="cr-readout"><span style={{ color: 'var(--cloud)' }}>{tip}</span></span><button className="cr-btn" aria-pressed={beams} onClick={() => setBeams(!beams)}>{phone ? 'Beams' : 'Show beams'}</button><Seg label="Height" value={top} options={[[6, 'Low'], [12, 'Mid'], [18, 'Full']]} onChange={setTop} /><Grow /><IconButton n="close" className="cr-icon shut" label="Close cross-section" onClick={() => useApp.setState({ section: null })} /></div>
   </div>;
 }

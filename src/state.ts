@@ -70,12 +70,12 @@ export const useApp = create<State>(() => ({
   satBand: keepIf('satBand', (v) => ['visible', 'infrared', 'vapor'].includes(v), 'infrared'), satOpacity: 0.8, satInfo: null,
   neighbors: {}, mosaics: {}, flashes: [], card: null, info: null, intro: !saved.seen, result: null, maker: false, making: null, exportMotion: keepIf('exportMotion', (v) => ['time', 'spin', 'both'].includes(v), 'time'), exportAs: keepIf('exportAs', (v) => ['gif', 'video'].includes(v), 'gif'), makingNote: null, chasing: false, exportParts: { map: true, scale: true, vol: true, sec: true, snd: false, storms: false, ...keepIf('exportParts', (v) => !!v && typeof v === 'object' && Object.values(v).every(bool), {}) }, spot: null, soundingFrom: keepIf('soundingFrom', (v) => ['auto', 'model', 'balloon'].includes(v), 'auto'), cache: null, older: false,
   hazards: [], hazardState: 'loading', hazardsAt: 0, hazardGaps: [], past: null, reports: [], sounding: null, soundingError: null, envRev: 0, places: keepIf('places', (v) => Array.isArray(v) && v.every((p) => typeof p.url === 'string' && typeof p.name === 'string'), []) as PlaceSource[],
-  /* Warnings opens only when asked for, so the map comes first */ tab: keepIf('tab', (v) => v === null || ['storms', 'alerts', 'environment', 'layers', 'colors'].includes(v), saved.tab === 'warnings' ? null : 'storms'), help: false, learn: /^#learn\b/.test(globalThis.location?.hash ?? ''), lesson: null, later: 0, drill: false, nws: false, rail: false, imperial: keepIf('imperial', bool, true), utc: keepIf('utc', bool, false), now: Date.now(), viewRev: 0,
+  /* The map comes first: the page always opens without a side panel */ tab: null, help: false, learn: /^#learn\b/.test(globalThis.location?.hash ?? ''), lesson: null, later: 0, drill: false, nws: false, rail: false, imperial: keepIf('imperial', bool, true), utc: keepIf('utc', bool, false), now: Date.now(), viewRev: 0,
 }));
 const set = useApp.setState, get = useApp.getState;
 // First in line, so everything that draws after a change already writes the new way
 setUtc(get().utc); useApp.subscribe((s) => setUtc(s.utc));
-const KEEP = ['station', 'home', 'count', 'fps', 'panes', 'layout', 'linkTilt', 'smooth', 'opacity', 'markers', 'layers', 'imperial', 'utc', 'intro', 'palettes', 'places', 'tab', 'soundingFrom', 'chase', 'asked', 'exportParts', 'exportMotion', 'exportAs', 'satBand', 'boxFollows', 'updrafts'] as const;
+const KEEP = ['station', 'home', 'count', 'fps', 'panes', 'layout', 'linkTilt', 'smooth', 'opacity', 'markers', 'layers', 'imperial', 'utc', 'intro', 'palettes', 'places', 'soundingFrom', 'chase', 'asked', 'exportParts', 'exportMotion', 'exportAs', 'satBand', 'boxFollows', 'updrafts'] as const;
 let saving = 0, forgotten = false;
 /** Forget every saved setting. Nothing is saved after this, so the page has to be loaded again. */
 export function resetSettings() { forgotten = true; try { localStorage.removeItem('radar4you'); } catch { /* storage unavailable */ } }

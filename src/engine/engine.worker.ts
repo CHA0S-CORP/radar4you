@@ -1,4 +1,5 @@
 /** Owns every decoded volume. The UI asks for grids, sections, 3D blocks and cells by frame id. */
+import { fallIn } from '../radar/fall';
 import { fillCone } from '../radar/cone';
 import { assemble, azLut, passesFor, tiltsOf } from '../radar/level2';
 import { cached, cacheInfo, clearCache, download, join, keep, request, type Priority } from './net';
@@ -347,6 +348,11 @@ const api = {
     for (const x of vols.values()) { x.bytes -= columnBytes(x.vp); x.vp = undefined; x.cells = undefined; for (const s of x.v.sweeps) for (const f of ['VELD', 'ROT', 'HCA'] as const) if (s.grids[f]) { x.bytes -= s.grids[f]!.data.byteLength; delete s.grids[f]; } for (const f of ['VELD', 'ROT', 'HCA']) x.samplers.delete(f); }
   },
   grid, section, block, cells, probe,
+  /** What falls in a box and how thickly, for the Real view. */
+  fall(id: string, lat: number, lon: number, half: number) {
+    const e = entry(id), ref = sampler(e, 'REF'), t = tiltsOf(e.v)[0], low = (m: Moment, f: Field) => { const s = t && passesFor(e.v, t, m).pop(); if (!s) return undefined; const g = gridOf(e, s, f); return { el: s.el, g, lut: azLut(s), n: s.n, t: s.time }; };
+    return fallIn(ref, { rho: low('RHO', 'RHO'), kdp: low('PHI', 'KDP') }, env, haveWind, e.v.site, lat, lon, half);
+  },
   /** A product built from all these scans, from those in memory and from what earlier ones left behind. */
   loop(field: LoopField, ids: string[], site: Volume['site'], tracks: SwathTrack[]) { loops.wanted.add(field); for (const id of ids) { const e = vols.get(id); if (e) soak(e, field); } return loops.build(field, site, ids, envTag(), tracks) as FieldGrid | null; },
   loopNeeds(field: LoopField, ids: string[], site: Volume['site']) { return loops.lacking(field, site, ids, envTag()); },
@@ -361,7 +367,7 @@ const api = {
 };
 export type EngineApi = typeof api;
 
-const post = (m: unknown, t: Transferable[] = []) => (self as unknown as Worker).postMessage(m, t);
+const scope = self as unknown as Worker, post = (m: unknown, t: Transferable[] = []) => scope.postMessage(m, t);
 self.onmessage = async (ev: MessageEvent<{ rid: number; fn: keyof EngineApi; args: unknown[] }>) => {
   const { rid, fn, args } = ev.data;
   try {

@@ -14,10 +14,10 @@ type Uniforms = Record<string, IUniform>;
 export class RealRenderer extends Stage {
   private gl: WebGLRenderer; private world = new Scene(); private bench = new Scene(); private lens = new Camera();
   /** Shared by all shaders, so each value is set once. */
-  private u: Uniforms = Object.fromEntries(['u_c', 'u_n', 'u_v', 'u_li', 'u_c0', 'u_z', 'u_half', 'u_top', 'u_base', 'u_l', 'u_lb', 'u_s', 'u_lc', 'u_zen', 'u_hor', 'u_amb', 'u_gnd', 'u_exp', 'u_night', 'u_eye', 'u_r', 'u_u', 'u_f', 'u_tan', 'u_cut', 'u_w', 'u_m', 'u_size', 'u_mix', 'u_h0', 'u_h1', 'u_p0', 'u_p1', 'u_p2', 'u_gs', 'u_gmax'].map((k) => [k, { value: null }]));
+  private u: Uniforms = Object.fromEntries(['u_mv', 'u_fall', 'u_li0', 'u_c', 'u_n', 'u_v', 'u_li', 'u_c0', 'u_z', 'u_half', 'u_top', 'u_base', 'u_l', 'u_lb', 'u_s', 'u_lc', 'u_zen', 'u_hor', 'u_amb', 'u_gnd', 'u_exp', 'u_night', 'u_eye', 'u_r', 'u_u', 'u_f', 'u_tan', 'u_cut', 'u_w', 'u_m', 'u_size', 'u_mix', 'u_h0', 'u_h1', 'u_p0', 'u_p1', 'u_p2', 'u_gs', 'u_gmax'].map((k) => [k, { value: null }]));
   private mats: Record<'noise' | 'envelope' | 'light' | 'march' | 'resolve' | 'backdrop' | 'lines' | 'composite' | 'glow' | 'flare' | 'spark' | 'up', RawShaderMaterial>;
   private quad = new BufferGeometry(); private screen: Mesh; private ground: LineSegments; private flare: Mesh; private spark: Mesh; private up: Mesh;
-  private vol: Data3DTexture | null = null; private noise: WebGL3DRenderTarget; private cloud: WebGL3DRenderTarget; private cloud0: WebGL3DRenderTarget; private shade: WebGL3DRenderTarget;
+  private vol: Data3DTexture | null = null; private noise: WebGL3DRenderTarget; private cloud: WebGL3DRenderTarget; private cloud0: WebGL3DRenderTarget; private shade: WebGL3DRenderTarget; private shade0: WebGL3DRenderTarget; private swapped = 0; private shadeRev = 0; private fall: DataTexture | null = null;
   private fresh: WebGLRenderTarget; private avg: WebGLRenderTarget[]; private glowing: WebGLRenderTarget; private tiny: WebGLRenderTarget; private probe: RawShaderMaterial; private cur = 0; private filled = false;
   private baked = ''; private shaded = ''; private noisy = false; /** The last baked cloud is still wanted for its shadow. */ private old = false; private ok = { main: 0, bolt: 0 }; private turn = 0; private fault: Error | null = null;
   /** The flash being drawn as a bolt, when it struck, those shown already, and the timer for the next. */ private bolt: { id: string; energy: number; shape: Bolt } | null = null; private struck = -1e9; private shownIds = new Set<string>(); private timer = 0; private loaded = ''; private lit = ''; private noBolts = false; private film: number | null | undefined; private filmAt = -1e9; private filmN = -1;
@@ -31,7 +31,7 @@ export class RealRenderer extends Stage {
     this.quad.setAttribute('a', new BufferAttribute(new Float32Array([-1, -1, 3, -1, -1, 3]), 2)); this.quad.setDrawRange(0, 3);
     const own = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { value }])), mat = (name: string, fs: string, o: Record<string, unknown> = {}, vs = QUAD, dst: BlendingDstFactor | null = null) => new RawShaderMaterial({ name, glslVersion: GLSL3, vertexShader: HEAD + vs, fragmentShader: HEAD + fs, uniforms: { ...this.u, ...own(o) }, depthTest: false, depthWrite: false, side: DoubleSide, forceSinglePass: true, ...(dst === null ? { blending: NoBlending } : { transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: dst }) });
     this.mats = {
-      noise: mat('noise', NOISE), envelope: mat('envelope', ENVELOPE, { u_lo: 0, u_span: 0 }), light: mat('light', LIGHT),
+      noise: mat('noise', NOISE), envelope: mat('envelope', ENVELOPE, { u_lo: 0, u_span: 0, u_fz: 99 }), light: mat('light', LIGHT),
       march: mat('march', MARCH, { u_px: [0, 0], u_seed: 0, u_pix: 0, u_steps: 0, u_dt: 0, u_nf: 0, u_fl: new Float32Array(64) }), resolve: mat('resolve', RESOLVE, { u_a: null, u_at: null, u_b: null, u_bt: null, u_was: this.m, u_new: 1, u_far: 0, u_moved: 0, u_free: 0 }),
       backdrop: mat('backdrop', BACKDROP), lines: mat('lines', INK, {}, LINE, OneMinusSrcAlphaFactor), composite: mat('composite', COMPOSITE, { u_t: null, u_hdr: 1 }, QUAD, OneMinusSrcAlphaFactor),
       glow: mat('bolt-glow', GLOW, { u_np: 0, u_pt: new Float32Array(16) }), flare: mat('bolt-flare', FLARE, { u_t: null, u_k: 0 }, QUAD, OneMinusSrcColorFactor), spark: mat('bolt', SPARK, { u_k: 0, u_ppk: 0 }, SPARK_V.replace(/layout\(location=\d\) /g, ''), OneFactor), up: mat('updraft', UP_F, { u_ppk: 0 }, UP_V, OneMinusSrcAlphaFactor),
@@ -42,7 +42,7 @@ export class RealRenderer extends Stage {
     put(new Mesh(this.quad, this.mats.backdrop), 0); this.ground = put(new LineSegments(new BufferGeometry(), this.mats.lines), 1); put(new Mesh(this.quad, this.mats.composite), 2); this.flare = put(new Mesh(this.quad, this.mats.flare), 3); this.spark = put(new Mesh(new BufferGeometry(), this.mats.spark), 4); this.up = put(new Mesh(new BufferGeometry(), this.mats.up), 5); this.flare.visible = this.spark.visible = this.up.visible = false;
     this.screen = new Mesh(this.quad, this.mats.noise); this.screen.frustumCulled = false; this.bench.add(this.screen); this.lens.matrixAutoUpdate = false;
     const box = ([x, y, z]: V3) => new WebGL3DRenderTarget(x, y, z, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false });
-    this.noise = box([NOISE_N, NOISE_N, NOISE_N]); const n = this.noise.texture; n.wrapS = n.wrapT = n.wrapR = RepeatWrapping; n.minFilter = LinearMipmapLinearFilter; n.generateMipmaps = true; this.cloud = box(CLOUD); this.cloud0 = box(CLOUD); this.shade = box(SHADE);
+    this.noise = box([NOISE_N, NOISE_N, NOISE_N]); const n = this.noise.texture; n.wrapS = n.wrapT = n.wrapR = RepeatWrapping; n.minFilter = LinearMipmapLinearFilter; n.generateMipmaps = true; this.cloud = box(CLOUD); this.cloud0 = box(CLOUD); this.shade = box(SHADE); this.shade0 = box(SHADE);
     this.hdr = g.extensions.has('EXT_color_buffer_float') || g.extensions.has('EXT_color_buffer_half_float');
     const flat = (count: number, type = this.hdr ? HalfFloatType : UnsignedByteType) => { const t = new WebGLRenderTarget(1, 1, { count, type, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false }); if (count > 1) t.textures[1].format = RedFormat; return t; };
     this.fresh = flat(2); this.avg = [flat(2), flat(2)]; this.glowing = flat(1); this.tiny = flat(1, UnsignedByteType);
@@ -62,6 +62,8 @@ export class RealRenderer extends Stage {
     // The size of a texture is fixed once it is on the card
     if (!this.vol || old!.width !== nx || old!.depth !== nz) { this.vol?.dispose(); const t = (this.vol = new Data3DTexture(data as Uint8Array<ArrayBuffer>, nx, nx, nz)); t.format = RGFormat; t.type = UnsignedByteType; t.minFilter = t.magFilter = LinearFilter; t.unpackAlignment = 1; this.u.u_v.value = t; } else this.vol.image = { data: data as Uint8Array<ArrayBuffer>, width: nx, height: nx, depth: nz };
     this.vol.needsUpdate = true;
+    // Without the map nothing falls: better than rain that was not measured
+    const f = this.last![9]?.fall, n = f?.n ?? 1; this.fall?.dispose(); this.fall = new DataTexture(f ? (f.data as Uint8Array<ArrayBuffer>) : new Uint8Array(4), n, n); this.fall.minFilter = this.fall.magFilter = LinearFilter; this.fall.needsUpdate = true; this.u.u_fall.value = this.fall;
   }
   protected uploadLines() { this.ground.geometry.dispose(); const g = (this.ground.geometry = new BufferGeometry()); g.setAttribute('position', new BufferAttribute(this.land ? this.draped() : new Float32Array(this.lines), 3)); this.ground.visible = this.lines.length > 0; }
   private land: Ground | null = null; private landAt: [number, number] = [0, 0];
@@ -92,15 +94,18 @@ export class RealRenderer extends Stage {
   /** The cloud and its light are worked out once for each scan, level and sun, and then only looked up. */
   protected override prepare(s: Shot) {
     const v = this.view!, l = s.light, m = this.mats, k = s.z / this.top, [x, y] = [this.half, this.top];
-    this.set({ u_z: s.z, u_half: x, u_top: y, u_base: BASE_KM, u_l: l.dir, u_lb: [l.dir[0] / x, l.dir[1] / x, l.dir[2] * k], u_s: l.sun, u_lc: l.color, u_zen: l.zenith, u_hor: l.horizon, u_amb: l.ambient, u_gnd: l.ground, u_exp: l.exposure, u_night: l.night, u_eye: s.eye, u_r: s.r, u_u: s.u, u_f: s.look, u_tan: s.tan, u_cut: this.cut(), u_m: s.m, u_size: [s.w, s.h], u_gs: this.land ? this.placed(this.land) : [1, 0, 0], u_gmax: this.land ? ((this.land.max + 0.001) * s.z) / this.top : 0 });
+    this.set({ u_z: s.z, u_half: x, u_top: y, u_base: BASE_KM, u_mv: [0, 0, 1], u_l: l.dir, u_lb: [l.dir[0] / x, l.dir[1] / x, l.dir[2] * k], u_s: l.sun, u_lc: l.color, u_zen: l.zenith, u_hor: l.horizon, u_amb: l.ambient, u_gnd: l.ground, u_exp: l.exposure, u_night: l.night, u_eye: s.eye, u_r: s.r, u_u: s.u, u_f: s.look, u_tan: s.tan, u_cut: this.cut(), u_m: s.m, u_size: [s.w, s.h], u_gs: this.land ? this.placed(this.land) : [1, 0, 0], u_gmax: this.land ? ((this.land.max + 0.001) * s.z) / this.top : 0 });
     if (!this.noisy) { this.slices(m.noise, this.noise); this.noisy = true; this.u.u_n.value = this.noise.texture; }
-    const a = `${this.rev}/${v.threshold}/${v.span}`, b = `${a}/${l.dir.map((q) => q.toFixed(3))}`;
+    const still = this.mv[2] >= 1; const a = `${this.rev}/${v.threshold}/${v.span}`, b = `${a}/${l.dir.map((q) => q.toFixed(3))}`;
     if (a !== this.baked) {
       // Keep the last cloud a moment: its shadow fades with it
-      if (this.baked) { [this.cloud, this.cloud0] = [this.cloud0, this.cloud]; this.old = true; this.u.u_c0.value = this.cloud0.texture; }
-      m.envelope.uniforms.u_lo.value = (v.threshold + 10) / 90; m.envelope.uniforms.u_span.value = (v.span ?? 38) / 90; this.u.u_c.value = null; this.slices(m.envelope, this.cloud); this.baked = a; this.u.u_c.value = this.cloud.texture;
+      // While the storm glides on from an earlier scan, that one stays: a new level or a sharper picture only replaces the newer
+      const swap = this.next && this.rev !== this.swapped; if (swap) this.swapped = this.rev;
+      if (this.baked && (still || swap)) { [this.cloud, this.cloud0] = [this.cloud0, this.cloud]; this.old = true; this.u.u_c0.value = this.cloud0.texture; }
+      m.envelope.uniforms.u_fz.value = this.last?.[9]?.fall?.freeze ?? 99; m.envelope.uniforms.u_lo.value = (v.threshold + 10) / 90; m.envelope.uniforms.u_span.value = (v.span ?? 38) / 90; this.u.u_c.value = null; this.slices(m.envelope, this.cloud); this.baked = a; this.u.u_c.value = this.cloud.texture;
     }
-    if (b !== this.shaded) { this.u.u_li.value = null; this.slices(m.light, this.shade); this.shaded = b; this.u.u_li.value = this.shade.texture; }
+    if (b !== this.shaded) { if (this.shaded && this.rev !== this.shadeRev && this.next) [this.shade, this.shade0] = [this.shade0, this.shade]; this.shadeRev = this.rev; this.u.u_li.value = null; this.u.u_li0.value = null; this.slices(m.light, this.shade); this.shaded = b; this.u.u_li.value = this.shade.texture; }
+    this.u.u_li0.value = this.shade0.texture; this.u.u_mv.value = this.mv;
   }
   protected sample(s: Shot, a: Sample) {
     const m = this.mats.march.uniforms, r = this.mats.resolve.uniforms, f = this.flashList, from = this.filled ? this.avg[this.cur] : this.fresh, to = this.avg[1 - this.cur], put = (u: Uniforms, o: Record<string, unknown>) => { for (const k in o) u[k].value = o[k]; };
@@ -112,7 +117,7 @@ export class RealRenderer extends Stage {
   protected compose(s: Shot) {
     const g = this.gl; g.setRenderTarget(null); g.setViewport(0, 0, s.w, s.h);
     if (!this.ready) { g.clear(); return; }
-    const old = this.old && s.fading; this.u.u_c0.value = old ? this.cloud0.texture : this.cloud.texture; this.u.u_mix.value = old ? 1 - Math.exp(-(s.now - this.fadeAt) / this.tau) : 1; if (!s.fading) this.old = false;
+    const old = this.old && s.fading && this.mv[2] >= 1; this.u.u_c0.value = old || this.mv[2] < 1 ? this.cloud0.texture : this.cloud.texture; this.u.u_mix.value = old ? 1 - Math.exp(-(s.now - this.fadeAt) / this.tau) : 1; if (!s.fading) this.old = false;
     this.mats.up.uniforms.u_ppk.value = s.h / 2 / s.tan[1] / this.half; this.mats.composite.uniforms.u_t.value = this.avg[this.cur].textures[0]; this.lightning(s);
     g.setRenderTarget(null); g.clear(); this.lens.projectionMatrix.fromArray(s.m); g.render(this.world, this.lens); if (this.fault) throw this.fault;
   }
@@ -153,7 +158,7 @@ export class RealRenderer extends Stage {
     if (this.flashList.length && this.ready && film !== null) { const n = film === undefined ? -1 : filmStrike(film).n, f = this.inView(); if (!this.bolt || (n >= 0 && (n !== this.filmN || film === 0))) this.pick(f[Math.max(0, n) % f.length]); this.filmN = n; }
     super.draw(v, samples, film);
   }
-  protected free() {
+  protected free() { this.fall?.dispose(); this.shade0.dispose();
     clearTimeout(this.timer); this.turn++; const g = this.gl, c = this.canvas; for (const m of [...Object.values(this.mats), this.probe]) m.dispose(); for (const t of [this.noise, this.cloud, this.cloud0, this.shade, this.fresh, ...this.avg, this.glowing, this.tiny]) t.dispose(); for (const q of [this.quad, this.ground.geometry, this.spark.geometry, this.up.geometry]) q.dispose(); this.vol?.dispose(); for (const k of ['u_h0', 'u_h1', 'u_p0', 'u_p1', 'u_p2']) (this.u[k].value as { dispose(): void } | null)?.dispose(); g.dispose();
     // Browsers allow few live contexts, so hand this one back. But only once the canvas is really gone: a hot reload keeps it, and a killed context would leave the next renderer blank for good.
     setTimeout(() => { if (!c.isConnected) g.forceContextLoss(); });

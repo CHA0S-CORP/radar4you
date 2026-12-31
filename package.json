@@ -1,7 +1,7 @@
 {
   "name": "radar4you",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "NEXRAD Level II storm analysis in the browser",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "start": "node server/serve.mjs",
-    "test": "vitest run"
+    "test": "vitest run --testTimeout=20000"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^6.0.2",

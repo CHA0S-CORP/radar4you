@@ -6,13 +6,15 @@ import { UP_F, UP_SIZE, UP_V } from './updraft';
 
 const QUAD = `in vec2 a; out vec2 q; void main(){ q=a; gl_Position=vec4(a,0.,1.); }`;
 const RAY = `
-in vec2 q; layout(location=0) out vec4 o; layout(location=1) out float o_t; uniform highp sampler3D u_v; uniform sampler2D u_pal, u_ref; uniform vec3 u_eye,u_r,u_u,u_f; uniform vec2 u_tan,u_px; uniform float u_z,u_th,u_half,u_top,u_seed; uniform vec4 u_cut; uniform bool u_shell,u_same; uniform vec3 u_dim; uniform int u_n,u_nf; uniform vec4 u_fl[16];
+in vec2 q; layout(location=0) out vec4 o; layout(location=1) out float o_t; uniform highp sampler3D u_v,u_v0; uniform vec3 u_mv; uniform sampler2D u_pal, u_ref; uniform vec3 u_eye,u_r,u_u,u_f; uniform vec2 u_tan,u_px; uniform float u_z,u_th,u_half,u_top,u_seed; uniform vec4 u_cut; uniform bool u_shell,u_same; uniform vec3 u_dim; uniform int u_n,u_nf; uniform vec4 u_fl[16];
 vec3 tc(vec3 p){ return vec3(p.xy*.5+.5, p.z/u_z); }
-float den(vec3 p){ return texture(u_v,tc(p)).r; }
+/* Between two scans the last one moves on along the storm's track while it turns into the new one */
+vec3 was(vec3 k){ return k-vec3(u_mv.xy*u_mv.z,0.); } vec3 will(vec3 k){ return k+vec3(u_mv.xy*(1.-u_mv.z),0.); }
+float den(vec3 p){ vec3 k=tc(p); return u_mv.z>=1.?texture(u_v,k).r:mix(texture(u_v0,was(k)).r,texture(u_v,will(k)).r,u_mv.z); }
 /* The painted field uses 0 for "no data", so blend by hand and leave the empty corners out */
-float field(vec3 p){ vec3 c=clamp(tc(p),0.,1.)*u_dim-.5, i=floor(c), f=c-i; float s=0., w=0.; for(int k=0;k<8;k++){ ivec3 e=ivec3(k&1,(k>>1)&1,k>>2); float g=texelFetch(u_v,clamp(ivec3(i)+e,ivec3(0),ivec3(u_dim)-1),0).g; if(g>.002){ vec3 m=mix(1.-f,f,vec3(e)); float q=m.x*m.y*m.z; s+=g*q; w+=q; } } return w>.05?s/w:0.; }
+float field(vec3 p){ vec3 c=clamp(will(tc(p)),0.,1.)*u_dim-.5, i=floor(c), f=c-i; float s=0., w=0.; for(int k=0;k<8;k++){ ivec3 e=ivec3(k&1,(k>>1)&1,k>>2); float g=texelFetch(u_v,clamp(ivec3(i)+e,ivec3(0),ivec3(u_dim)-1),0).g; if(g>.002){ vec3 m=mix(1.-f,f,vec3(e)); float q=m.x*m.y*m.z; s+=g*q; w+=q; } } return w>.05?s/w:0.; }
 vec3 paint(vec3 p,float d){ if(u_same) return texelFetch(u_ref,ivec2(int(clamp(d,0.,1.)*1023.),0),0).rgb;
-  float g=u_shell?field(p):texelFetch(u_v,ivec3(clamp(tc(p),0.,.999)*u_dim),0).g; if(g<.002) return vec3(.42,.45,.58); return texelFetch(u_pal,ivec2(int((g*255.-1.)/254.*1023.),0),0).rgb; }
+  float g=u_shell?field(p):texelFetch(u_v,ivec3(clamp(will(tc(p)),0.,.999)*u_dim),0).g; if(g<.002) return vec3(.42,.45,.58); return texelFetch(u_pal,ivec2(int((g*255.-1.)/254.*1023.),0),0).rgb; }
 vec3 nrm(vec3 p){ vec3 e=vec3(2./u_dim.x*1.4,2./u_dim.y*1.4,u_z/u_dim.z); vec3 n=vec3(den(p-vec3(e.x,0,0))-den(p+vec3(e.x,0,0)),den(p-vec3(0,e.y,0))-den(p+vec3(0,e.y,0)),den(p-vec3(0,0,e.z))-den(p+vec3(0,0,e.z))); return length(n)<1e-4?vec3(0,0,1):normalize(n); }
 vec3 bolts(vec3 p){ float s=0.; for(int i=0;i<u_nf;i++){ vec3 d=(p-u_fl[i].xyz)*vec3(u_half,u_half,u_top/u_z); float r=dot(d,d); s+=u_fl[i].w*(exp(-r/9.)*.9+exp(-sqrt(r)/5.)*.3); } return vec3(.74,.8,1.)*s/(1.+.8*s); }
 void main(){
@@ -32,8 +34,8 @@ void main(){
   o=vec4(acc,al); if(!u_shell&&al>.002) o_t=tw/al;
 }`;
 const FLV = `in vec3 a; uniform mat4 u_m; out vec2 w; void main(){ w=a.xy; gl_Position=u_m*vec4(a,1.); }`;
-const FLF = `in vec2 w; out vec4 o; uniform highp sampler3D u_v; uniform sampler2D u_ref; uniform vec4 u_c; uniform bool u_floor;
-void main(){ if(!u_floor){ o=vec4(u_c.rgb*u_c.a,u_c.a); return; } float d=texture(u_v,vec3(w*.5+.5,.01)).r; vec3 g=vec3(.106,.122,.188); if(d>.16){ vec4 c=texelFetch(u_ref,ivec2(int(d*1023.),0),0); g=mix(g,c.rgb*.62,c.a); } o=vec4(g,1.); }`;
+const FLF = `in vec2 w; out vec4 o; uniform highp sampler3D u_v,u_v0; uniform vec3 u_mv; uniform sampler2D u_ref; uniform vec4 u_c; uniform bool u_floor;
+void main(){ if(!u_floor){ o=vec4(u_c.rgb*u_c.a,u_c.a); return; } vec3 k=vec3(w*.5+.5,.01); float d=u_mv.z>=1.?texture(u_v,k).r:mix(texture(u_v0,k-vec3(u_mv.xy*u_mv.z,0.)).r,texture(u_v,k+vec3(u_mv.xy*(1.-u_mv.z),0.)).r,u_mv.z); vec3 g=vec3(.106,.122,.188); if(d>.16){ vec4 c=texelFetch(u_ref,ivec2(int(d*1023.),0),0); g=mix(g,c.rgb*.62,c.a); } o=vec4(g,1.); }`;
 
 type Prog = ReturnType<typeof program>;
 type Kind = 'ray' | 'flat' | 'resolve' | 'composite' | 'up';
@@ -69,7 +71,7 @@ export class VolumeRenderer extends Stage {
   private t(k: string) { let t = this.tex.get(k); if (!t) this.tex.set(k, (t = this.gl.createTexture()!)); return t; }
   private bind(unit: number, target: number, k: string) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, this.t(k)); }
   protected upload() {
-    const gl = this.gl, [data, nx, nz, , , paint, ref] = this.last!;
+    const gl = this.gl, [data, nx, nz, , , paint, ref] = this.last!, a = this.tex.get('vol'), b = this.tex.get('vol0'); if (a && this.next) { this.tex.set('vol0', a); if (b) this.tex.set('vol', b); else this.tex.delete('vol'); }
     this.bind(0, gl.TEXTURE_3D, 'vol'); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RG8, nx, nx, nz, 0, gl.RG, gl.UNSIGNED_BYTE, data);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, gl.CLAMP_TO_EDGE); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.LINEAR);
     gl.activeTexture(gl.TEXTURE1); tex2d(gl, this.t('pal'), gl.RGBA8, LUT_N, 1, gl.RGBA, gl.UNSIGNED_BYTE, paletteLut(paint), gl.NEAREST);
@@ -100,7 +102,7 @@ export class VolumeRenderer extends Stage {
     const gl = this.gl, v = this.view!; gl.disable(gl.DEPTH_TEST); this.target(this.marchFb!, 'new', a.w, a.h); gl.viewport(0, 0, a.w, a.h); gl.disable(gl.BLEND);
     const p = this.prog('ray'); this.cam(p, s); gl.uniform2f(p.u('u_px'), ...a.px); gl.uniform1f(p.u('u_seed'), a.seed); gl.uniform4f(p.u('u_cut'), ...this.cut()); gl.uniform1f(p.u('u_z'), s.z); gl.uniform1f(p.u('u_half'), this.half); gl.uniform1f(p.u('u_top'), this.top);
     const fl = v.mode === 'shell' ? [] : this.flashList; gl.uniform1i(p.u('u_nf'), fl.length); if (fl.length) gl.uniform4fv(p.u('u_fl'), new Float32Array(fl.flatMap((q, i) => [q.x, q.y, q.z * s.z, q.energy * this.glow(i, s.now)])));
-    this.bind(0, gl.TEXTURE_3D, 'vol'); this.bind(1, gl.TEXTURE_2D, 'pal'); this.bind(2, gl.TEXTURE_2D, 'ref'); gl.uniform1i(p.u('u_v'), 0); gl.uniform1i(p.u('u_pal'), 1); gl.uniform1i(p.u('u_ref'), 2);
+    this.bind(0, gl.TEXTURE_3D, 'vol'); this.bind(1, gl.TEXTURE_2D, 'pal'); this.bind(2, gl.TEXTURE_2D, 'ref'); this.bind(3, gl.TEXTURE_3D, this.tex.has('vol0') ? 'vol0' : 'vol'); gl.uniform1i(p.u('u_v0'), 3); gl.uniform3f(p.u('u_mv'), ...this.mv); gl.uniform1i(p.u('u_v'), 0); gl.uniform1i(p.u('u_pal'), 1); gl.uniform1i(p.u('u_ref'), 2);
     gl.uniform1i(p.u('u_n'), s.live ? 130 : 220); gl.uniform1f(p.u('u_th'), (v.threshold + 10) / 90); gl.uniform1i(p.u('u_shell'), +(v.mode === 'shell')); gl.uniform1i(p.u('u_same'), +this.same); gl.uniform3f(p.u('u_dim'), this.nx, this.nx, this.nz); this.quad();
     const from = `acc${this.cur}`, to = `acc${1 - this.cur}`; this.target(this.accFb!, to, a.w, a.h); const q = this.prog('resolve'); this.cam(q, s);
     for (const [i, k, u] of [[7, 'new', 'u_a'], [8, 'new.t', 'u_at'], [9, this.tex.has(from) ? from : 'new', 'u_b'], [10, this.tex.has(from) ? `${from}.t` : 'new.t', 'u_bt']] as const) { this.bind(i, gl.TEXTURE_2D, k); gl.uniform1i(q.u(u), i); }
@@ -109,7 +111,7 @@ export class VolumeRenderer extends Stage {
   protected compose(s: Shot) {
     const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, s.w, s.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.clearColor(0.078, 0.09, 0.149, 1); gl.clear(gl.COLOR_BUFFER_BIT); if (!this.ready) return;
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const q = this.prog('flat'); this.bind(0, gl.TEXTURE_3D, 'vol'); this.bind(2, gl.TEXTURE_2D, 'ref'); gl.uniform1i(q.u('u_v'), 0); gl.uniform1i(q.u('u_ref'), 2); gl.uniformMatrix4fv(q.u('u_m'), false, s.m);
+    const q = this.prog('flat'); this.bind(0, gl.TEXTURE_3D, 'vol'); this.bind(2, gl.TEXTURE_2D, 'ref'); gl.uniform1i(q.u('u_v'), 0); gl.uniform1i(q.u('u_ref'), 2); this.bind(3, gl.TEXTURE_3D, this.tex.has('vol0') ? 'vol0' : 'vol'); gl.uniform1i(q.u('u_v0'), 3); gl.uniform3f(q.u('u_mv'), ...this.mv); gl.uniformMatrix4fv(q.u('u_m'), false, s.m);
     gl.uniform1i(q.u('u_floor'), 1); gl.bindVertexArray(this.vao.get('floor')!); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.uniform1i(q.u('u_floor'), 0); gl.bindVertexArray(this.vao.get('lines')!); gl.uniform4f(q.u('u_c'), 0.8, 0.83, 0.92, 0.5); gl.drawArrays(gl.LINES, 0, this.nLine); gl.uniform4f(q.u('u_c'), 0.5, 0.53, 0.68, 0.4); gl.drawArrays(gl.LINES, this.nLine, this.nFrame);
     const c = this.prog('composite'); this.bind(7, gl.TEXTURE_2D, `acc${this.cur}`); gl.uniform1i(c.u('u_t'), 7); gl.uniform1i(c.u('u_hdr'), 0); this.quad();

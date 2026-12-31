@@ -1,3 +1,5 @@
+import type { Fall } from '../radar/fall';
+import { glideOf } from './glide';
 import type { Ground } from './terrain';
 import { paletteLut, nativeRange, LUT_N, type Palette } from './palettes';
 import { lightFor, type Light } from './storm';
@@ -25,7 +27,8 @@ const SETTLE = 260;
 export const FLICKER = 1400;
 /** Sharpness steps while moving, and how many past samples may carry over when the picture changes. */
 const SCALES = [0.3, 0.38, 0.48, 0.6, 0.75], CARRY = 6, MAX_PIXELS = 5e6, KEEP = 0.2;
-export type SetData = [data: Uint8Array, nx: number, nz: number, half: number, top: number, paint: Palette, ref: Palette, same: boolean, at?: [number, number]];
+export type SetData = [data: Uint8Array, nx: number, nz: number, half: number, top: number, paint: Palette, ref: Palette, same: boolean, at?: [number, number], extra?: { /** Time of the scan. */ time: number; /** What falls, for the Real view. */ fall?: Fall | null }];
+/** Scans farther apart than this melt into each other, because the storm in between is anyone's guess. */ const NEXT = 15 * 60000;
 
 /** Where the camera stands and what it sees. Vectors are in box units; `flat` is the view-projection, `m` the same with heights as 0..1 of the box. */
 export interface Camera3D { eye: V3; r: V3; u: V3; look: V3; tan: [number, number]; z: number; flat: Float32Array; m: Float32Array }
@@ -67,6 +70,9 @@ export abstract class Stage {
   /** Counters for tests and tuning. */ stats = { frames: 0, scale: 1, sample: 0 };
   protected m: Float32Array = new Float32Array(16); protected last: SetData | null = null; protected lines: number[] = []; protected ribbons: Float32Array = new Float32Array(0); protected rev = 0; protected n = 0; protected accW = 0; protected accH = 0; protected hdr = false; protected lost = false; protected dead = false; protected fadeAt = -1e9; protected tau = 85; protected flashList: Flash[] = []; protected flashAt = -1e9; protected calm = matchMedia('(prefers-reduced-motion: reduce)');
   private raf = 0; private changed = -1e9; private k = 0; private rung = SCALES.length - 1; private prev = 0; private slow = 0; private rest = 0; private calmFrames = 0; private patience = 90; private atTop = 0; private dataAt = -1e9; private born: number[] = []; private told = false; private frameAt = 0; private wait = 0; private broken = false; private busy = false;
+  /** The way from the last scan to this one: how far the echo moved, when that began to show, and how long it takes. */ private glide: { by: [number, number]; from: number; ms: number } | null = null;
+  /** The same for the shaders: the way as a share of the box, and how much of it is done. */ protected mv: V3 = [0, 0, 1];
+  /** This upload follows on from the last scan, so that one is kept. False: it is the same scan again, sharper or painted differently. */ protected next = true;
   /** The camera of the last picture, to carry it along when the camera moves. */ protected was: Float32Array | null = null; private wasMode = '';
 
   constructor(public canvas: HTMLCanvasElement) {}
@@ -90,7 +96,7 @@ export abstract class Stage {
   }
   protected abstract gone(): boolean;
   private onBack = () => {
-    this.lost = false; this.fadeAt = this.dataAt = -1e9; this.accW = this.accH = this.n = 0; this.was = null;
+    this.lost = false; this.shown = false; this.glide = null; this.fadeAt = this.dataAt = -1e9; this.accW = this.accH = this.n = 0; this.was = null;
     try { this.build(); if (this.last) this.setData(...this.last); this.setLines(this.lines); if (this.ribbons.length) this.uploadRibbons(); this.broken = false; this.onTrouble?.(null, false); this.touch(); } catch (e) { console.error(e); this.onTrouble?.('The graphics driver reset and the 3D view could not be rebuilt.', true); }
   };
   /** Have all shaders for this mode built, without holding up the page while they are. The last picture stays until then. */
@@ -100,7 +106,11 @@ export abstract class Stage {
     const [, nx, nz, half, top, , , same, at] = a, o = this.last; this.last = a; if (this.lost) return;
     // The box was moved or resized: remember where the old picture's ground now lies, so the storm slides over instead of leaving a double
     if (o && at && o[8]) this.shift(half / o[3], ((at[1] - o[8][1]) * Math.cos((at[0] * Math.PI) / 180) * 111.195) / o[3], ((at[0] - o[8][0]) * 111.195) / o[3], half / o[3]);
-    const now = performance.now(); if (this.ready) { this.tau = Math.min(85, Math.max(16, (now - this.dataAt) * 0.3)); this.fadeAt = now; } this.dataAt = now;
+    const now = performance.now(), gap = now - this.dataAt; if (this.ready) { this.tau = Math.min(85, Math.max(16, gap * 0.3)); this.fadeAt = now; } this.dataAt = now;
+    // From one scan to the next in the same box the storm glides over in the time a step takes
+    const time = a[9]?.time, was = o?.[9]?.time, here = !!o && o[3] === half && o[2] === nz && (o[8] && at ? o[8][0] === at[0] && o[8][1] === at[1] : !o[8] && !at), again = here && time === was && time !== undefined; this.next = !again;
+    if (!again) this.glide = here && this.shown && time && was && Math.abs(time - was) < NEXT && !this.calm.matches ? { by: glideOf(o![0], o![1], a[0], nx, nz, half, (time - was) / 60000), from: now, ms: gap < 1300 ? Math.max(120, gap * 0.95) : 450 } : null;
+    if (this.glide) this.tau = 40;
     Object.assign(this, { nx, nz, half, top, same, ready: true }); this.rev++; this.upload(); this.plan(); this.touch();
   }
   /** Re-express the last camera in new box units, where old = new * scale + offset. */
@@ -153,7 +163,7 @@ export abstract class Stage {
     if (live || this.n < STILL[this.view.mode]) { this.kick(); this.kicked = true; return; }
     if (this.ready && !this.told) { this.told = true; this.onSeen?.(this.seen()); } if (this.more(now)) this.kick();
   }
-  private kicked = false;
+  private kicked = false; /** A scan has been on screen, so there is something to glide from. */ private shown = false;
   /** Trade sharpness for frame rate while moving, judged by how late frames arrive. Moves one step at a time and rarely, so the picture does not pump. */
   private pace(gap: number) {
     this.slow = this.slow ? this.slow * 0.85 + Math.min(gap, 120) * 0.15 : gap; this.calmFrames = this.slow < 18.5 ? this.calmFrames + 1 : 0;
@@ -166,9 +176,10 @@ export abstract class Stage {
     } else if (this.calmFrames > this.patience && this.rung < SCALES.length - 1) { this.rung++; this.rest = 14; this.calmFrames = 0; }
   }
   /** One finished picture right now, without waiting for the refinement. `film` is the moment of a GIF or video in ms, so its flashes keep the film's time and not the clock's. Null leaves lightning out. Without it one bolt is lit. */
-  draw(v: VolumeView, samples = 1, _film?: number | null) { this.view = v; this.n = this.k = 0; this.changed = this.fadeAt = -1e9; if (!this.lost) this.guard(() => { for (let i = 0; i < samples; i++) this.frame(Infinity); }); }
+  draw(v: VolumeView, samples = 1, _film?: number | null) { this.view = v; this.glide = null; this.n = this.k = 0; this.changed = this.fadeAt = -1e9; if (!this.lost) this.guard(() => { for (let i = 0; i < samples; i++) this.frame(Infinity); }); }
 
   private frame(now: number): boolean {
+    const g = this.glide, f = g ? Math.max(0, Math.min(1, (now - g.from) / g.ms)) : 1; this.mv = g ? [...g.by, f] : [0, 0, 1]; if (g) { this.changed = this.fadeAt = Math.min(now, performance.now()); if (f >= 1) this.glide = null; }
     const v = this.view!, w = this.canvas.width, h = this.canvas.height, flick = this.flashList.length > 0 && v.mode === 'cloud' && now - this.flashAt < FLICKER, live = now - this.changed < SETTLE || flick, fading = now - this.fadeAt < SETTLE, step = Math.max(0, Math.min(34, now - this.frameAt)), real = v.mode === 'real', c = cameraFor(v, this.zTop(v), w, h, this.lift); this.frameAt = now; this.m = c.flat;
     // Did the camera move since the last picture? If so the average is carried along with it
     const moved = !this.was || c.flat.some((x, i) => Math.abs(x - this.was![i]) > 1e-6), shot: Shot = { ...c, now, w, h, live, fading, flick, moved, step, light: lightFor(v.sun) }; if (moved || this.n === 0) this.onDraw?.();
@@ -186,7 +197,7 @@ export abstract class Stage {
       this.sample(shot, { w: aw, h: ah, px: j ? [(halton(j, 2) * 2 - 1) / aw, (halton(j, 3) * 2 - 1) / ah] : [0, 0], seed: j, fresh, was: this.was ?? c.flat });
       this.n = fading ? Math.min(this.n + 1, CARRY) : this.n + 1; this.was = c.flat.slice(); this.wasMode = v.mode;
     }
-    this.compose(shot); this.stats.frames++; this.stats.scale = this.accW / w; this.stats.sample = this.n;
+    this.compose(shot); this.shown = this.ready; this.stats.frames++; this.stats.scale = this.accW / w; this.stats.sample = this.n;
     return live;
   }
   /** The slice as a plane: its normal, its distance, and whether it is on. */
