@@ -13,7 +13,7 @@ import { HCA_CLASSES, hcaClass } from '../radar/hca';
 import { listedTimes, loopWords } from './loopWords';
 import { useSatellite } from './Satellite';
 import { surfaceMoved } from '../surface';
-import { currentFrame, gridFor, hazardsShown, loopKey, takeStart, motionUV, siteOf, soundingAt, useApp, type LL } from '../state';
+import { currentFrame, gridFor, hazardsShown, loopKey, stillKey, takeStart, motionUV, siteOf, soundingAt, useApp, type LL } from '../state';
 import { maps } from '../maps';
 import { MapCard } from './MapCard';
 import { Term } from './guide';
@@ -174,7 +174,7 @@ export function MapPane({ i }: { i: number }) {
   useEffect(() => { if (first.current) { first.current = false; return; } const s = siteOf(station), m = map.current; if (i === 0 && m && !(app().follow && app().me) && !(m.getZoom() > 5 && m.getBounds().contains([s.lon, s.lat]))) m.jumpTo({ center: [s.lon, s.lat], zoom: 7.2 }); }, [station, i]);
 
   // Follow the playhead: latest request wins
-  const seq = useRef(0), sig = useApp((s) => { const f = s.frames[s.index]; return `${f?.id}|${f?.rev}|${f?.state}|${s.index}|${s.envRev}|${s.frames[s.index - 1]?.rev}|${s.drill}${isLoop(pane.product) ? loopKey(s) : ''}`; });
+  const seq = useRef(0), sig = useApp((s) => { const f = s.frames[s.index]; return `${f?.id}|${f?.rev}|${f?.state}|${s.index}|${s.envRev}|${s.frames[s.index - 1]?.rev}|${s.drill}${isLoop(pane.product) ? loopKey(s) : f && s.stills.has(stillKey(s, pane, f))}`; });
   useEffect(() => {
     const n = ++seq.current, want = paneKey(app(), i);
     gridFor(app(), pane).then((r) => {

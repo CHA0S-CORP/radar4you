@@ -92,3 +92,5 @@ dialog.building { position: fixed; inset: auto auto calc(var(--time-h) + 12px) 1
 /* With 3D or the slice open, the note about the wind arrows keeps to the map's side */
 .stage:is(.vol, .sec) .dualbar { right: auto; left: 12px; } .vol3 .ready { font-size: 13px; white-space: nowrap; }
 @container (max-width: 760px) { .vol3 .ready { display: none; } }
+/* The title gives way first, so the close button never drops to a row of its own */
+.vol3 .bar > h2 { flex: 1 1 70px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

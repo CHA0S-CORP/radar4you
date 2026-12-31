@@ -5,7 +5,7 @@ import type { Env } from '../radar/types';
 export interface Level { p: number; h: number; t: number; td: number }
 export interface Wind { h: number; p: number; u: number; v: number }
 export interface Sounding {
-  station: string; valid: number; kind: 'balloon' | 'model'; levels: Level[]; winds: Wind[]; env: Env;
+  station: string; valid: number; kind: 'balloon' | 'model'; /** How far from the radar the balloon rose, km. */ away?: number; levels: Level[]; winds: Wind[]; env: Env;
   h0: number; h20: number; cape: number; cin: number; shr6: number; shr1: number; srh1: number; srh3: number;
   right: { u: number; v: number }; left: { u: number; v: number }; mean: { u: number; v: number }; parcel: { p: number; t: number }[];
   /** Wind every 250 m above ground, interpolated between reported levels. */
@@ -44,8 +44,8 @@ export async function nearestSounding(lat: number, lon: number, t: number, siteA
       const p = r?.ok ? (await r.json().catch(() => null))?.profiles?.[0]?.profile : null;
       return p?.length > 15 ? analyse(s.id, ts, p, siteAlt / 1000) : null;
     }));
-    const hit = got.find(Boolean);
-    if (hit) return hit;
+    const k = got.findIndex(Boolean);
+    if (k >= 0) return { ...got[k]!, away: near[k].d };
   }
   throw new Error('No balloon sounding within reach for this time.');
 }

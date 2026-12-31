@@ -40,7 +40,7 @@ interface State {
   frames: Frame[]; index: number; playing: boolean; fps: number; status: string; problem: string | null;
   panes: Pane[]; layout: 1 | 2 | 4; active: number; linkTilt: boolean;
   smooth: boolean; opacity: number; motion: { dir: number; kt: number; auto: boolean }; palettes: Record<ProductId, Palette>;
-  tool: Tool; section: [LL, LL] | null; measure: [LL, LL] | null; volume: { at: LL; half: number } | null; /** Scans whose part inside the 3D box is kept, with what was in them. 3D can play these after the rest had to leave memory. */ pieces: ReadonlyMap<string, VolumeInfo>; /** The 3D box moves along with a storm. */ boxFollows: boolean; /** That storm, how far from it the box middle is (km east and north), and whether it is gone from the scan on screen. */ boxStorm: { id: string; off: [number, number]; gone: boolean } | null; /** Look for signs of an updraft for the 3D views. */ updrafts: boolean; markers: { at: LL; name: string }[]; me: LL | null; gps: { acc: number; heading: number | null; speed: number | null; t: number } | null; /** Location is on and updating. */ chase: boolean; follow: boolean; locating: boolean; /** Location was offered once. */ asked: boolean; /** Radar the person chose. Null picks the nearest one. */ home: string | null; /** Opened from an address that names a radar. */ linked: boolean;
+  tool: Tool; section: [LL, LL] | null; measure: [LL, LL] | null; volume: { at: LL; half: number } | null; /** Scans whose part inside the 3D box is kept, with what was in them. 3D can play these after the rest had to leave memory. */ pieces: ReadonlyMap<string, VolumeInfo>; /** Map pictures kept from whole scans, by `stillKey`. A loop can show these after the rest of the scan had to leave memory. */ stills: ReadonlySet<string>; /** The 3D box moves along with a storm. */ boxFollows: boolean; /** That storm, how far from it the box middle is (km east and north), and whether it is gone from the scan on screen. */ boxStorm: { id: string; off: [number, number]; gone: boolean } | null; /** Look for signs of an updraft for the 3D views. */ updrafts: boolean; markers: { at: LL; name: string }[]; me: LL | null; gps: { acc: number; heading: number | null; speed: number | null; t: number } | null; /** Location is on and updating. */ chase: boolean; follow: boolean; locating: boolean; /** Location was offered once. */ asked: boolean; /** Radar the person chose. Null picks the nearest one. */ home: string | null; /** Opened from an address that names a radar. */ linked: boolean;
   cursor: LL | null; cell: string | null; hazard: string | null;
   layers: Layer; hazards: Hazard[]; /** 'ok' only when the list is known for the time on screen. Anything else must never read as "no warnings". */ hazardState: 'loading' | 'ok' | 'failed'; /** When live warnings last arrived. */ hazardsAt: number; hazardGaps: string[]; /** Live, with an older scan on screen: the warnings of that time. `hazards` stays the list of right now, which the alerts use. */ past: { t: number; list: Hazard[]; state: 'loading' | 'ok' | 'failed'; gaps: string[] } | null; reports: Report[]; sounding: Sounding | null; soundingError: string | null; envRev: number; places: PlaceSource[];
   /** The Sounding panel uses wind measured by the radar. */ radarWind: boolean; vad: VadProfile | null; /** The scan `vad` was measured in. */ vadOf: string; vadBusy: boolean; /** Wind arrows from two radars, for the scan on screen. `base` is the height of the radar, km. */ dual: { grid: DualGrid; partner: string; base: number } | null; dualNote: string; dualHeight: number;
@@ -63,7 +63,7 @@ export const useApp = create<State>(() => ({
   panes: keepIf('panes', (v) => Array.isArray(v) && v.length === 4 && v.every((p) => p.product in DEFAULTS && Number.isFinite(p.el)), PANES),
   layout: keepIf('layout', (v) => [1, 2, 4].includes(v), 1), active: 0, linkTilt: keepIf('linkTilt', bool, true), smooth: keepIf('smooth', bool, false), opacity: keepIf('opacity', within(0.2, 1), 1),
   motion: { ...DEFAULT_MOTION, auto: true }, palettes: { ...DEFAULTS, ...Object.fromEntries(Object.entries(keepIf('palettes', (v) => !!v && typeof v === 'object', {}) as Record<string, any>).filter(([k, v]) => k in DEFAULTS && validPalette(v))) },
-  tool: 'pan', section: null, measure: null, volume: null, pieces: new Map(), boxFollows: keepIf('boxFollows', bool, false), boxStorm: null, updrafts: keepIf('updrafts', bool, true), markers: keepIf('markers', (v) => Array.isArray(v) && v.every((m) => point(m?.at) && typeof m.name === 'string'), []), me: null, gps: null, chase: keepIf('chase', bool, false), follow: false, locating: false, asked: keepIf('asked', bool, false), home: keepIf('home', site, null), linked: false, cursor: null, cell: null, hazard: null,
+  tool: 'pan', section: null, measure: null, volume: null, pieces: new Map(), stills: new Set(), boxFollows: keepIf('boxFollows', bool, false), boxStorm: null, updrafts: keepIf('updrafts', bool, true), markers: keepIf('markers', (v) => Array.isArray(v) && v.every((m) => point(m?.at) && typeof m.name === 'string'), []), me: null, gps: null, chase: keepIf('chase', bool, false), follow: false, locating: false, asked: keepIf('asked', bool, false), home: keepIf('home', site, null), linked: false, cursor: null, cell: null, hazard: null,
   layers: { hazards: true, cells: true, tracks: true, reports: false, rings: false, crosshair: true, placefiles: true, national: true, lightning: true, sites: true, signatures: false, satellite: false, outlook: false, discussions: false, obs: false, ...keepIf('layers', (v) => !!v && typeof v === 'object' && Object.values(v).every(bool), {}) },
   radarWind: false, vad: null, vadOf: '', vadBusy: false, dual: null, dualNote: '', dualHeight: 0,
   outlook: null, outlookDay: 1, outlookKind: 'risk', discussions: [], spcNote: '', obs: [], obsNote: '',
@@ -92,7 +92,7 @@ let lastTick = 0;
 engineEvents.progress = (id, got, total) => { const t = performance.now(); if (t - lastTick > 90) { lastTick = t; patch(id, { got, total }); } };
 engineEvents.evicted = (id) => patch(id, { state: 'queued', got: 0, full: false });
 // Out of room even close to the playhead: keep fewer whole scans from now on, or they would push each other out
-engineEvents.slim = (info) => { const s = get(), d = Math.abs(s.frames.findIndex((f) => f.id === info.id) - centre()); if (d <= near) near = Math.max(1, d - 1); patch(info.id, { info, full: false }); };
+engineEvents.slim = (info) => { const s = get(), d = Math.abs(s.frames.findIndex((f) => f.id === info.id) - centre()); if (d <= near) near = Math.max(1, d - 1); patch(info.id, { info, full: false }); void feedStills(); };
 engineEvents.died = (more) => {
   if (!more) return set({ problem: 'Part of Radar4You stopped working. Reload the page to continue.', status: '' });
   gridCache.clear(); set((s) => ({ frames: s.frames.map((f) => (f.state === 'failed' ? f : { ...f, state: f.url ? 'queued' as const : 'loading' as const, full: false, got: 0 })) }));
@@ -116,7 +116,7 @@ export const shownFrame = (s: State): Frame | undefined => { for (let i = s.inde
 /** Time for the clock: the scan on the map, or the chosen one while it is still on its way. */
 export const clockTime = (s: State): number | undefined => { const f = currentFrame(s); return f && !f.live && !f.info ? f.time : shownFrame(s)?.info?.time ?? f?.time; };
 /** Can this scan be drawn on every map as they are set, and in 3D and the slice when they are open? One with only its lowest tilt has no higher tilts, no whole storm products and no 3D yet. */
-export const drawable = (s: Pick<State, 'panes' | 'layout' | 'volume' | 'section'> & Partial<Pick<State, 'pieces'>>, f: Frame) => f.state === 'ready' && (!!f.live || !f.info?.partial || ((!s.volume || !!s.pieces?.has(f.id)) && !s.section && s.panes.slice(0, s.layout).every((p) => isLoop(p.product) || (!isColumn(p.product) && f.info!.tilts.some((t) => Math.abs(t.el - p.el) <= 0.3)))));
+export const drawable = (s: Pick<State, 'panes' | 'layout' | 'volume' | 'section'> & Partial<Pick<State, 'pieces' | 'stills' | 'envRev' | 'mode' | 'frames' | 'lesson' | 'drill'>>, f: Frame) => f.state === 'ready' && (!!f.live || !f.info?.partial || ((!s.volume || !!s.pieces?.has(f.id)) && !s.section && s.panes.slice(0, s.layout).every((p) => isLoop(p.product) || (!isColumn(p.product) && f.info!.tilts.some((t) => Math.abs(t.el - p.el) <= 0.3)) || (!!s.stills?.size && s.stills.has(stillKey(s as State, p, f))))));
 /** The scan the storm markers belong to. A live scan has no storms until it is finished, so the one before it stands in, with its own times. */
 export const stormFrame = (s: State): Frame | undefined => { const f = shownFrame(s), b = s.frames[s.index - 1]; return f?.cells ? f : b?.cells && b.info ? b : undefined; };
 
@@ -129,7 +129,7 @@ export async function open(o: { station?: string; mode?: 'live' | 'archive'; unt
   const token = ++session, prev = get();
   const next = { station: prev.station, mode: prev.mode, until: prev.until, count: prev.count, later: 0, ...o };
   if (next.mode === 'live') next.until = Date.now();
-  tell(engine.drop?.(prev.frames.map((f) => f.id))); gridCache.clear(); near = NEAR; fed.clear(); later.clear();
+  tell(engine.drop?.(prev.frames.map((f) => f.id))); gridCache.clear(); dropStills(); near = NEAR; fed.clear(); later.clear();
   const moved = next.station !== prev.station;
   set({ ...next, frames: [], index: 0, playing: false, problem: null, status: 'Finding scans', cell: null, hazard: null, hazards: [], reports: [], ...(moved || o.until ? { section: null, volume: null, measure: null } : {}), card: null, spot: null, flashes: [], mosaics: {}, neighbors: {} });
   writeHash();
@@ -267,7 +267,7 @@ export async function loadFile(name: string, bytes: Uint8Array) {
   if (was !== session) return tell(engine.drop?.([id]));
   // Newer files carry the radar's own position, which settles it
   const station = stations.find((s) => rangeAz(s.lat, s.lon, info.site.lat, info.site.lon).s < 3)?.id ?? guess, token = ++session, prev = get();
-  tell(engine.drop?.(prev.frames.map((f) => f.id))); gridCache.clear();
+  tell(engine.drop?.(prev.frames.map((f) => f.id))); gridCache.clear(); dropStills();
   set({ station, mode: 'archive', until: info.time + 60000, frames: [{ id, time: info.time, state: 'loading', got: 0, total: bytes.length, rev: 0 }], index: 0, playing: false, cell: null, hazard: null, hazards: [], reports: [], card: null, spot: null, flashes: [], mosaics: {}, neighbors: {}, ...(station !== prev.station && { section: null, volume: null, measure: null }) });
   writeHash();
   await ready(token, id, info); if (token !== session) return;
@@ -338,6 +338,7 @@ export async function gridFor(s: State, p: Pane): Promise<{ grid: FieldGrid | nu
     const f = s.frames[i];
     if (!f?.info) continue;
     if (f.state !== 'ready') return null;
+    if (!f.live && f.info.partial) { const g = stills.get(stillKey(s, p, f)); if (g !== undefined) return { grid: g, frame: f }; }
     if (!f.live && f.info.partial && isColumn(p.product)) return null;
     if (p.product === 'HCA' && !s.sounding) return { grid: null, frame: f, why: s.soundingError ? 'Echo type needs the freezing level, and no sounding could be loaded' : 'Echo type waits for the freezing level' };
     const ts = f.info.tilts; if (!ts.length) continue;
@@ -354,6 +355,33 @@ export async function gridFor(s: State, p: Pane): Promise<{ grid: FieldGrid | nu
   }
   return null;
 }
+/* ---------- maps that need whole scans, for loops that do not fit in memory ---------- */
+const stills = new Map<string, FieldGrid | null>(), STILLS = 2.5e8;
+/** Names the picture a map wants from a scan. The tilt goes by its angle, because its number changes when a scan is cut down. */
+export const stillKey = (s: State, p: Pane, f: Frame) => `${f.id}|${s.envRev}|${product(p.product).field}|${isColumn(p.product) ? '' : p.el}|${sweepOf(s, p, f)}`;
+function dropStills() { stills.clear(); if (get().stills.size) set({ stills: new Set() }); }
+let stilling = false;
+/** Once scans had to be cut down to their lowest tilt, whole-storm products and higher tilts would be missing from most of a loop. So every scan is loaded once, the pictures on screen are kept, and the rest may go again. */
+async function feedStills() {
+  if (stilling || SMALL || near === Infinity) return; stilling = true; const token = session, tries = new Map<string, number>(), size = (g: FieldGrid | null) => (g ? g.data.byteLength + g.lut.byteLength : 0);
+  try {
+    for (;;) {
+      const s = get(); if (token !== session || s.lesson || s.drill) return; if (busy) { await sleep(200); continue; }
+      const c = centre(), lacks = (f: Frame) => s.panes.slice(0, s.layout).filter((p) => !isLoop(p.product) && !(p.product === 'HCA' && !s.sounding) && (isColumn(p.product) || Math.abs(f.info!.tilts[0].el - p.el) > 0.3) && !stills.has(stillKey(s, p, f)));
+      const f = s.frames.map((x, i) => ({ x, d: Math.abs(i - c) })).filter(({ x }) => x.info?.tilts.length && x.state === 'ready' && !x.live && (x.full || x.url) && (tries.get(x.id) ?? 0) < 3 && lacks(x).length).sort((a, b) => +!!b.x.full - +!!a.x.full || a.d - b.d)[0]?.x; if (!f) return;
+      if (!f.full) { tries.set(f.id, (tries.get(f.id) ?? 0) + 1); await loadWhole(f.id); continue; }
+      for (const p of lacks(f)) {
+        const key = stillKey(s, p, f), r = await gridFor({ ...s, index: s.frames.indexOf(f) }, p).catch(() => null), x = get().frames.find((q) => q.id === f.id); if (token !== session) return;
+        // It can leave memory while the picture is being made, and what is left of it would give another one
+        if (!r || !x?.full || x.rev !== f.rev) { tries.set(f.id, (tries.get(f.id) ?? 0) + 1); break; }
+        stills.set(key, r.grid);
+      }
+      const now = get(), on = new Set(now.frames.flatMap((q) => now.panes.slice(0, now.layout).map((p) => stillKey(now, p, q)))); let sum = 0; for (const g of stills.values()) sum += size(g);
+      for (const [k, g] of stills) { if (sum <= STILLS) break; if (!on.has(k)) { stills.delete(k); sum -= size(g); } } set({ stills: new Set(stills.keys()) }); if (sum > STILLS) return;
+    }
+  } finally { stilling = false; if (token !== session) void feedStills(); }
+}
+useApp.subscribe((s, p) => { if (s.panes !== p.panes || s.layout !== p.layout || s.envRev !== p.envRev || s.frames.length !== p.frames.length) void feedStills(); });
 /* ---------- products built from the whole loop ---------- */
 const loopKeys = new WeakMap<Frame[], string>();
 /** Changes whenever a loop product has to be built again. */

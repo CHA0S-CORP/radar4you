@@ -17,3 +17,12 @@ it('does not flood an archive that refuses, whether the loop plays or is stepped
   await a.st.open({ station: 'KTLX', mode: 'archive', until: NOW, count: n }); await until(() => a.get().frames.length === n && a.get().frames.every((f: any) => f.state === 'ready')); refuse = true;
   a.set((s: any) => ({ frames: s.frames.map((f: any) => ({ ...f, full: false })) })); for (let i = 0; i < 24; i++) { a.st.step(i % 14 < 7 ? -1 : 1); await wait(250); } expect(asked).toBeLessThan(200);
 }, 20000);
+it('fills a loop of whole-storm products and higher tilts that does not fit in memory', async () => {
+  const a: any = await k.app(), n = 14; for (let i = 0; i < n; i++) k.archive(NOW - i * 5 * MIN, volume(NOW - i * 5 * MIN, 4, 400)); await a.api.limit(4e7);
+  a.set({ panes: [{ product: 'VIL', el: 0.5, pass: -1 }, { product: 'REF', el: 2.5, pass: -1 }], layout: 2 }); await a.st.open({ station: 'KTLX', mode: 'archive', until: NOW, count: n });
+  expect(await until(() => a.get().frames.length === n && a.get().frames.every((f: any) => a.st.drawable(a.get(), f)), 40000)).toBe(true); expect(a.get().frames.some((f: any) => f.info.partial)).toBe(true);
+  // What was kept is what the whole scan gives
+  const i = a.get().frames.findIndex((f: any) => f.info.partial), kept = await Promise.all(a.get().panes.slice(0, 2).map((p: any) => a.st.gridFor({ ...a.get(), index: i }, p))); expect(kept[1].grid.el).toBeCloseTo(2.5);
+  const id = a.get().frames[i].id, info = await a.api.loadBytes('again', k.files.get(a.get().frames[i].url)!, k.place); expect(id).toBeTruthy(); const vil = await a.api.grid('again', 'VIL', 0, -1), ref = await a.api.grid('again', 'REF', info.tilts.findIndex((t: any) => Math.abs(t.el - 2.5) < 0.1), -1);
+  expect(Buffer.compare(new Uint8Array(kept[0].grid.data.buffer), new Uint8Array(vil.data.buffer))).toBe(0); expect(Buffer.compare(new Uint8Array(kept[1].grid.data.buffer), new Uint8Array(ref.data.buffer))).toBe(0);
+}, 60000);
