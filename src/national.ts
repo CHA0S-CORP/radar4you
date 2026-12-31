@@ -9,11 +9,11 @@ import { lightningFiles, MOSAIC_AGE, MOSAIC_FROM, mosaicAt, regionFor, stationBy
 import { rangeAz } from './radar/geo';
 import { feedOf, FEEDS, levelFor, type Box, type Feed, type FeedId, type Mosaic } from './radar/mosaic';
 import type { Field, FieldGrid } from './radar/types';
-import { isSilent, loopRadars, nearFits, QUIET, type Around, type Part } from './radar/fit';
+import { isSilent, likelyEnd, loopRadars, nearFits, QUIET, type Around, type Part } from './radar/fit';
 import { isColumn, product } from './render/palettes';
 import { COVER, pxPerDeg } from './render/radarLayer';
 import { maps } from './maps';
-import { shownFrame, siteOf, useApp, viewTime, type Frame, type Neighbor } from './state';
+import { currentFrame, shownFrame, siteOf, useApp, viewTime, type Frame, type Neighbor } from './state';
 
 type S = ReturnType<typeof useApp.getState>;
 type Flash = S['flashes'][number];
@@ -41,18 +41,26 @@ function covered(): boolean {
 const atEdge = (s: S) => s.mode === 'live' && s.index >= s.frames.length - 1;
 /** Time the surroundings must fit: now at the live edge, else the end of the scan. A live radar that went silent keeps its own time. */
 export function refTime(s: S): number { const e = shownFrame(s)?.info?.end, now = Date.now(); return atEdge(s) && !isSilent(e, now) ? now : viewTime(s); }
+/** End of each scan by id: the real one once it was whole, before that the likely one. */
+const ends = new Map<string, number>();
+/** The end moves twice while a scan arrives, and each time other files would fit it. Looking for the final end from the start fetches them once. A phone keeps some scans in part, and so do lessons: there the part is what counts. */
+function endOf(s: S, f: Frame): number {
+  const e = f.info?.end ?? f.time; if (s.mode !== 'archive' || s.lesson || s.drill || SMALL || !f.url) return e;
+  if (f.info && !f.info.partial) { ends.set(f.id, e); return e; }
+  let t = ends.get(f.id); if (t === undefined) { if (ends.size > 2000) ends.clear(); ends.set(f.id, (t = Math.max(e, likelyEnd(s.frames.map((x) => x.time), s.frames.indexOf(f))))); } return t;
+}
 interface At { key: string; t: number; live: boolean }
-const here = (s: S): At => { const t = refTime(s), live = atEdge(s) && !isSilent(shownFrame(s)?.info?.end, Date.now()); return { key: live ? 'now' : String(t), t, live }; };
+const here = (s: S): At => { const f = shownFrame(s), g = f?.info ? f : currentFrame(s), t = s.mode === 'archive' && g ? endOf(s, g) : refTime(s), live = atEdge(s) && !isSilent(shownFrame(s)?.info?.end, Date.now()); return { key: live ? 'now' : String(t), t, live }; };
 const looping = (s: S) => s.playing || (s.making !== null && !(s.exportMotion === 'spin' && s.exportParts.vol && s.volume));
 /** Scans a loop will show, starting at the playhead. */
 const loopFrames = (s: S): Frame[] => { const n = s.frames.length; return Array.from({ length: n }, (_, k) => s.frames[(s.index + k) % n]).filter((f) => f.state === 'ready' && f.info); };
-const atFrame = (f: Frame): At => ({ key: String(f.info!.end), t: f.info!.end, live: false });
+const atFrame = (s: S, f: Frame): At => { const t = endOf(s, f); return { key: String(t), t, live: false }; };
 
 /* ---------- what is wanted for the view and panes ---------- */
 interface Plan { loop: boolean; feeds: FeedId[]; wide: boolean; region: Region | null; box: Box; level: number; fields: Field[]; sites: Station[]; west: boolean; lightning: boolean; frames: At[] }
 function planFor(s: S): Plan | null {
   const m = maps.find(Boolean); if (!m) return null;
-  const b = m.getBounds(), c = m.getCenter(), panes = s.panes.slice(0, s.layout), loop = looping(s), full = covered(), now = here(s), frames = loop ? [now, ...loopFrames(s).map(atFrame).filter((x) => x.key !== now.key)] : [now];
+  const b = m.getBounds(), c = m.getCenter(), panes = s.panes.slice(0, s.layout), loop = looping(s), full = covered(), now = here(s), frames = loop ? [now, ...loopFrames(s).map((f) => atFrame(s, f)).filter((x) => x.key !== now.key)] : [now];
   const region = regionFor({ lat: c.lat, lon: c.lng }, { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }), shift = wrapLon(c.lng) - c.lng;
   const feeds = s.layers.national && !full ? [...new Set(panes.map((p) => (isColumn(p.product) || p.el < 1.1 ? feedOf(product(p.product).field) : null)))].filter((f) => f !== null) : [], composite = !!region && now.t >= MOSAIC_FROM;
   // The composite looks after reflectivity in a loop: 1.6 MB a scan, where twelve radars would be 25 MB
@@ -153,10 +161,12 @@ function show() {
 }
 
 /* ---------- fetch what is missing ---------- */
-let run = 0;
+let run = 0, held: { id: string; since: number; t?: number } = { id: '', since: 0 };
 export async function refreshNational() {
   const me = ++run, s = get(), p = planFor(s); if (!p) return; show();
   if (!s.frames.length) return;
+  // The chosen radar comes first: nothing shares its line until its first picture is up, or three seconds have passed
+  const first = s.frames[0].id; if (!s.frames.some((f) => f.state === 'ready' || f.state === 'failed')) { if (first !== held.id) held = { id: first, since: Date.now() }; const left = 3000 - (Date.now() - held.since); if (left > 0) { clearTimeout(held.t); held.t = setTimeout(soon, left) as unknown as number; return; } }
   await Promise.all(p.frames.flatMap((a) => [
     ...(p.region && a.t >= MOSAIC_FROM ? p.feeds.map((f) => find(refs.mosaic, mosaicKey(p, a, f), a, () => mosaicAt(a.t, p.region!, FEEDS[f].file, (FEEDS[f] as Feed).level))) : []),
     ...p.sites.map((st) => find(refs.near, nearKey(a, st.id), a, () => volumeAt(st.id, a.t))),
@@ -184,7 +194,7 @@ function soon() { timer ||= setTimeout(() => { timer = 0; void refreshNational()
 export function startNational() {
   useApp.subscribe((s, p) => {
     if (s.neighbors === p.neighbors && s.mosaics === p.mosaics && s.flashes === p.flashes && s.cursor !== p.cursor) return;
-    const moved = s.index !== p.index || s.station !== p.station, wish = s.viewRev !== p.viewRev || s.layout !== p.layout || s.panes !== p.panes || s.envRev !== p.envRev || s.layers !== p.layers || looping(s) !== looping(p), scans = s.frames !== p.frames && s.frames.map((f) => `${f.id}${f.state === 'ready' ? f.info?.end : ''}`).join() !== p.frames.map((f) => `${f.id}${f.state === 'ready' ? f.info?.end : ''}`).join();
+    const moved = s.index !== p.index || s.station !== p.station, wish = s.viewRev !== p.viewRev || s.layout !== p.layout || s.panes !== p.panes || s.envRev !== p.envRev || s.layers !== p.layers || looping(s) !== looping(p), scans = s.frames !== p.frames && s.frames.map((f) => `${f.id}${f.state === 'ready' ? f.info?.end : f.state === 'failed' ? '!' : ''}`).join() !== p.frames.map((f) => `${f.id}${f.state === 'ready' ? f.info?.end : f.state === 'failed' ? '!' : ''}`).join();
     if (moved || wish || scans) show();
     if (wish || scans || (moved && !(looping(s) && looping(p))) || s.station !== p.station) soon();
   });

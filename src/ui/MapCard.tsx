@@ -23,7 +23,7 @@ export function MapCard({ card, map }: { card: Card; map: MlMap }) {
     const place = () => { const el = ref.current; if (!el) return; if (compact()) { el.style.cssText = ''; return; } const p = map.project([card.at[1], card.at[0]]), b = map.getContainer(), w = el.offsetWidth, h = el.offsetHeight, W = b.clientWidth, H = b.clientHeight; el.style.visibility = p.x < -20 || p.y < -20 || p.x > W + 20 || p.y > H + 20 ? 'hidden' : ''; el.style.left = `${Math.max(8, p.x + 18 + w > W - 8 ? p.x - w - 18 : p.x + 18)}px`; el.style.top = `${Math.max(74, Math.min(H - h - 8, p.y - 24))}px`; };
     place(); map.on('move', place); map.on('resize', place); return () => { map.off('move', place); map.off('resize', place); };
   });
-  const body = cell && card.kind === 'cell' ? `${cell.dbz.toFixed(0)} dBZ peak, tops ${mi ? `${(cell.top * 3.281).toFixed(0)} kft` : `${cell.top.toFixed(0)} km`}. ${cell.mehs > 5 ? `Hail up to ${(cell.mehs / 25.4).toFixed(1)} in possible.` : 'No hail expected.'}` : card.body, storm = card.kind === 'cell' || card.kind === 'rotation';
+  const body = cell && card.kind === 'cell' ? `${cell.dbz.toFixed(0)} dBZ peak, tops ${mi ? `${(cell.top * 3.281).toFixed(0)} kft` : `${cell.top.toFixed(0)} km`}. ${drill ? '' : cell.mehs > 5 ? `Hail up to ${(cell.mehs / 25.4).toFixed(1)} in possible.` : 'No hail expected.'}` : card.body, storm = card.kind === 'cell' || card.kind === 'rotation';
   return <div className="cr-card" ref={ref} role="dialog" aria-label={card.title}><header><b>{card.title}</b><IconButton n="close" label="Close" quiet onClick={() => set({ card: null })} /></header>
     {body && <p>{body}</p>}
     {cell && storm && <StormReach c={cell} brief />}

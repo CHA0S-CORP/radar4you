@@ -140,7 +140,7 @@ export function MapPane({ i }: { i: number }) {
     m.on('click', (e) => { if (performance.now() - spent > 500) press(ll(e), e.point); });
     const press = (at: LL, p: maplibregl.Point) => {
       const s = app(), small = compact();
-      if (s.tool === 'marker') { const name = `Marker ${s.markers.length + 1}`; set({ markers: [...s.markers, { at, name }], tool: 'pan', ...(small ? { card: { kind: 'marker', id: String(s.markers.length), at, title: name, body: 'Rename it under Layers.' } } : { tab: 'layers' }) }); return; }
+      if (s.tool === 'marker') { const name = `Marker ${s.markers.length + 1}`; set({ markers: [...s.markers, { at, name }], tool: 'pan', ...(small ? { card: { kind: 'marker', id: String(s.markers.length), at, title: name, body: 'Rename it under Layers.' } } : { tab: 'layers' }) }); if (!small) setTimeout(() => { const all = document.querySelectorAll<HTMLInputElement>('.side input[aria-label="Marker name"]'); all[all.length - 1]?.scrollIntoView({ block: 'center' }); }, 60); return; }
       if (s.tool === 'sounding') { void soundingAt(at); return; }
       const hit = hitAt(p, coarse() ? 14 : 2);
       if (hit?.card) { setTip(null); set({ card: hit.card, ...((hit.card.kind === 'cell' || hit.card.kind === 'rotation') && hit.card.id ? { cell: hit.card.id, ...(!small && { tab: 'storms' as const }) } : {}) }); return; }
@@ -182,7 +182,7 @@ export function MapPane({ i }: { i: number }) {
       const f = currentFrame(app());
       // Never leave another product or another scan on the map under this one's name
       if (r) { setGrid(r.grid); setNote(r.grid ? '' : r.why ?? `${def.name} was not collected in this scan`); setGot({ want, scan: r.frame.id, grid: r.grid }); }
-      else { setGrid(null); setNote(!f ? '' : f.state === 'ready' ? (isColumn(pane.product) ? `${def.name} needs the whole scan, which is still loading` : 'This scan has just begun. The one before it is still loading') : f.state === 'failed' ? 'This scan could not be loaded' : 'Loading this scan'); }
+      else { setGrid(null); setNote(!f ? '' : f.state === 'ready' ? (isColumn(pane.product) ? `${def.name} needs the whole scan, which is still loading` : f.live ? 'This scan has just begun. The one before it is still loading' : 'The higher tilts of this scan are still loading') : f.state === 'failed' ? 'This scan could not be loaded' : 'Loading this scan'); }
     }).catch((e) => { if (n === seq.current) { setGrid(null); setNote(e.message); } });
   }, [sig, pane, i, def.name]);
   const sm = pane.product === 'SRV' ? motionUV(motion) : null;
@@ -238,6 +238,6 @@ export function Legend({ pal, value }: { pal: Palette; value: number | null }) {
   useEffect(() => { const c = ref.current!; c.width = LUT_N; c.height = 1; const lut = paletteLut(pal), d = new ImageData(LUT_N, 1); for (let i = 0; i < LUT_N; i++) d.data.set([lut[i * 4], lut[i * 4 + 1], lut[i * 4 + 2], Math.max(110, lut[i * 4 + 3])], i * 4); c.getContext('2d')!.putImageData(d, 0, 0); }, [pal]);
   const phone = useCompact(), tight = useApp((s) => s.layout === 4) && phone;
   const raw = (hi - lo) / (tight ? 2.5 : 6), mag = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw)!, ticks: number[] = [];
-  for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-6; v += st) if ((v - lo) / (hi - lo) > 0.02 && (v - lo) / (hi - lo) < 0.93) ticks.push(v);
+  for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-6; v += st) if ((v - lo) / (hi - lo) > 0.02 && (v - lo) / (hi - lo) < 0.95 - pal.units.length * 0.013 /* room for the unit */) ticks.push(v);
   return <div className="legend"><canvas ref={ref} />{value !== null && <u style={{ left: `${Math.max(0, Math.min(1, (value - lo) / (hi - lo))) * 100}%` }} />}<div>{ticks.map((v) => <span key={v} style={{ left: `${((v - lo) / (hi - lo)) * 100}%` }}>{+v.toFixed(2)}</span>)}<span style={{ left: '100%', translate: '-100%' }}>{pal.units}</span></div></div>;
 }

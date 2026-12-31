@@ -53,13 +53,13 @@ export function request(url: string, prio: Priority, signal?: AbortSignal, range
 /**
  * Yields a file in order from `from`, fetching ahead in parallel. Stop early by breaking out of the loop or through `signal`.
  * Once `halt` says so nothing new is started, but parts already on their way are still delivered instead of thrown away.
- * Bytes past `enough` (what is likely to be wanted now) wait until nobody has something more urgent.
+ * Bytes past `enough` (what is likely to be wanted now) wait until nobody has something more urgent. When `only` they are wanted they are not asked for ahead of time, just one part after another.
  */
-export async function* download(url: string, size: number, from: number, prio: Priority, signal?: AbortSignal, halt?: () => boolean, enough?: () => number): AsyncGenerator<Uint8Array> {
+export async function* download(url: string, size: number, from: number, prio: Priority, signal?: AbortSignal, halt?: () => boolean, enough?: () => number, only?: () => boolean): AsyncGenerator<Uint8Array> {
   const ahead: ReturnType<typeof ask>[] = [], leave = () => { for (const a of ahead.splice(0)) a.leave(); }; let next = from;
   const more = () => {
     if (halt?.()) { while (ahead.length && !ahead[ahead.length - 1].started()) { const a = ahead.pop()!; a.leave(); next -= SEG; } return; }
-    while (ahead.length < 4 && next < size) { const e = Math.min(size, next + SEG) - 1, at = next, a = ask(url, { get p() { return enough && at >= enough() ? Math.max(prio.p, 2 + prio.p / 10) : prio.p; } }, [next, e]); a.p.catch(() => {}); ahead.push(a); next += SEG; }
+    while (ahead.length < 4 && next < size && !(ahead.length && enough && only?.() && next >= enough())) { const e = Math.min(size, next + SEG) - 1, at = next, a = ask(url, { get p() { return enough && at >= enough() ? Math.max(prio.p, 2 + prio.p / 10) : prio.p; } }, [next, e]); a.p.catch(() => {}); ahead.push(a); next += SEG; }
   };
   signal?.addEventListener('abort', leave, { once: true });
   try {

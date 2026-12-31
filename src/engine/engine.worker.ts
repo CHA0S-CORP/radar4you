@@ -105,7 +105,7 @@ const lowTilt = (v: Volume, need: Need) => { const t = tiltsOf(v)[0], ok = (m: M
 /** One archive file: shows its lowest tilt as soon as that has arrived, can pause there, and resumes where it stopped. */
 class Load {
   prio: Priority = { p: 5 }; stopped = false; want: 'head' | 'full' = 'head'; need: Need = 'REF'; headInfo?: VolumeInfo; fullInfo?: VolumeInfo;
-  private parts: Uint8Array[] = []; private got = 0; private un = new Unpacker(); private going?: Promise<void>; private tried = 0; private primed = false;
+  private parts: Uint8Array[] = []; private got = 0; private un = new Unpacker(); private going?: Promise<void>; private tried = 0; private primed = false; private early = false;
   private ctl = new AbortController(); /** Downloaded behind the low tilt but not decoded. */ private late: Uint8Array[] = []; /** First part of the file, kept here when there is no disk cache. */ private spare?: Uint8Array;
   get busy() { return !!this.going; }
   stop() { if (this.stopped) return; this.stopped = true; if (this.got) void keep(this.url, join([...this.parts, ...this.late])); this.ctl.abort(); this.ring(); }
@@ -138,7 +138,9 @@ class Load {
     if (!this.headInfo && n - this.tried > 1.5e6) {
       this.tried = n;
       const v = assemble(this.id, this.un.bufs, this.site);
-      if (v.sweeps.length && lowTilt(v, this.need)) { this.headInfo = put(this.id, v, [], true); post({ head: this.headInfo }); this.ring(); this.save(); if (this.need === 'VEL') typical = this.got; if (this.prio.p < 3) this.prio.p = 3; /* the low tilts of other scans come before the rest of this one */ }
+      // Echo comes before wind in the file. The scan on screen is offered as soon as its echo is here
+      if (!this.early && this.prio.p < 1 && this.need === 'VEL' && v.sweeps.length && lowTilt(v, 'REF') && !lowTilt(v, 'VEL')) { this.early = true; post({ head: { ...put(this.id, v, [], true), early: true } }); }
+      if (v.sweeps.length && lowTilt(v, this.need)) { this.headInfo = put(this.id, v, [], true); post({ head: this.headInfo }); this.ring(); this.save(); if (this.need === 'VEL') typical = this.got; else echo = this.got; if (this.prio.p < 3) this.prio.p = 3; /* the low tilts of other scans come before the rest of this one */ }
     }
   }
   private async run() {
@@ -153,7 +155,7 @@ class Load {
     }
     if (this.got < this.size || !this.size) { if (this.pausable()) return this.rest();
       try {
-        for await (const b of download(this.url, this.size, this.got, this.prio, this.ctl.signal, () => this.pausable(), () => (this.headInfo ? Infinity : typical))) { if (this.stopped) return; if (this.pausable()) { this.late.push(b); this.got += b.length; } else await this.eat(b); }
+        for await (const b of download(this.url, this.size, this.got, this.prio, this.ctl.signal, () => this.pausable(), () => (this.headInfo ? Infinity : this.need === 'VEL' ? typical : echo), () => this.want === 'head' && this.need === 'REF')) { if (this.stopped) return; if (this.pausable()) { this.late.push(b); this.got += b.length; } else await this.eat(b); }
       } catch (e) { if (!this.pausable()) throw e; }
     }
     if (this.stopped) return;
@@ -170,7 +172,7 @@ class Load {
 }
 const loads = new Map<string, Load>();
 /** Bytes it took to reach the low tilt last time. Other scans of the same storm need about as much. */
-let typical = 3.3e6;
+let typical = 3.3e6, /** The same for a neighbour of which only the echo is wanted. */ echo = 1.9e6;
 
 function store(id: string, bufs: Uint8Array[], site: Volume['site'], partial: boolean): VolumeInfo {
   const v = assemble(id, bufs, site);

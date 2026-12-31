@@ -11,7 +11,7 @@ export async function get(url: string, { timeout = 15000, tries = 3 } = {}): Pro
       const r = await fetch(url, { signal: AbortSignal.timeout(timeout) });
       if ((r.status < 500 && r.status !== 429) || n >= tries) return r;
       wait = Math.min(10000, Math.max(wait, r.status === 429 ? 1100 : 0, (Number(r.headers.get('retry-after')) || 0) * 1000));
-    } catch (e) { if (n >= tries) throw new Error((e as Error).name === 'TimeoutError' ? `${host} did not answer in time.` : `${host} could not be reached.`); }
+    } catch (e) { if (n >= tries) throw new Error(globalThis.navigator?.onLine === false ? 'You are offline.' : (e as Error).name === 'TimeoutError' ? `${host} did not answer in time.` : `${host} could not be reached.`); }
     await pause(wait);
   }
 }

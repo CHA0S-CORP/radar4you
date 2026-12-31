@@ -21,3 +21,9 @@ export function missing(a: Around, near: boolean, mosaic: boolean): string {
   return out.join('. ');
 }
 export const olderBy = (have: { time: number }[], t: number) => { const o = Math.max(0, ...have.map((n) => t - n.time)); return o > 5 * MIN ? `, up to ${Math.round(o / MIN)} min older` : ''; };
+
+/** When scan `i` will have ended, while only its first part is here: shortly before the next one begins, or as long after its start as its neighbours are apart. */
+export function likelyEnd(times: number[], i: number, pause = 12000): number {
+  const next = times[i + 1]; if (next - times[i] < 15 * 60000) return Math.max(times[i], next - pause);
+  const gaps = times.slice(1).map((t, k) => t - times[k]).filter((g) => g > 0 && g < 15 * 60000).sort((a, b) => a - b); return gaps.length ? times[i] + Math.max(0, gaps[gaps.length >> 1] - pause) : times[i];
+}

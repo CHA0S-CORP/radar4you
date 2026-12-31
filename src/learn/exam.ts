@@ -71,6 +71,6 @@ const checks: Check[] = [
 ];
 
 export const EXAM: Lesson = { id: 'practice', rev: 'b', title: 'Practice storm', covers: [], extra: true, drill: true, seconds: 480, steps: [
-  { title: 'You are on shift', text: 'It is 3:17 pm in Missouri and Arkansas on April 30, 2019. The maps show the same moment on your own clock. Many storms are up at once. Most only look dangerous. You work on the real radar page, and every control works. The app’s storm symbols and paths are on, but it can be fooled too. Official warnings are hidden.',
+  { title: 'You are on shift', text: 'It is 3:17 pm in Missouri and Arkansas, on a day in spring. The maps show the same moment on your own clock. Many storms are up at once. Most only look dangerous. You work on the real radar page, and every control works. The app’s storm symbols and paths are on, but it can be fooled too. Official warnings are hidden.',
     list: ['Rule out the false alarms.', 'Find the tornado.', 'Find hail, and work out when rain will reach you.', 'Decide who to warn first.'], fools: 'The brightest storm, the biggest hook and the brightest Rotation. Check more than one map before you decide.' },
 ], checks };

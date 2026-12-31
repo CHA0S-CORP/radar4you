@@ -29,7 +29,7 @@ describe('full links', () => {
 });
 describe('broken and hostile links', () => {
   it('name nothing when the radar or time does not exist', () => {
-    for (const h of ['', '#', 'KTLX', '#ktlx', '#ZZZZ', '#KTLX-', '#KTLX-2013', '#KTLX-201313202021', '#KTLX-201302302021', '#KTLX-201305202560', '#KTLX-190001010000', '#KTLX-209901010000', '#KTLX%', '#KTLX/v1/%E0%A4%A', '#KTLX\n', `#KTLX/v1/${'x'.repeat(400)}`, null, undefined, 7, {}]) expect(decodeLink(h, NOW), String(h)).toBeNull();
+    for (const h of ['', '#', 'KTLX', '#ZZZZ', '#KTLX-', '#KTLX-2013', '#KTLX-201313202021', '#KTLX-201302302021', '#KTLX-201305202560', '#KTLX-190001010000', '#KTLX-209901010000', '#KTLX%', '#KTLX/v1/%E0%A4%A', '#KTLX\n', `#KTLX/v1/${'x'.repeat(400)}`, null, undefined, 7, {}]) expect(decodeLink(h, NOW), String(h)).toBeNull();
   });
   it('lose only the part that is wrong', () => {
     const base = { station: 'KTLX', mode: 'live' };

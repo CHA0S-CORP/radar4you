@@ -12,14 +12,18 @@ vec4 C(vec3 k){ if(u_mv.z>=1.) return textureLod(u_c,k,0.); return mix(textureLo
 vec3 kmOf(vec3 p){ return vec3(p.xy*u_half,p.z/u_z*u_top); }
 /* Cloud water, 0..1. s is the soft echo envelope; noise eats into its thin parts so edges billow while cores stay solid.
    Thin echo keeps only part of the noise: otherwise just the noise peaks survive and it breaks into rows of identical specks.
-   lod is the footprint of one sample in the fine noise, so far cloud blurs instead of shimmering. */
+   lod is the footprint of one sample in the fine noise, so far cloud blurs instead of shimmering.
+   Noise is only looked up where it can still change the answer: the early ways out below give exactly what the whole sum would. */
 float icy(float z){ return smoothstep(7.5,11.,z); }
 float cloud(vec3 km,float s,float lod,bool fine){
-  if(s<=.004) return 0.;
-  float ice=icy(km.z); vec4 n=textureLod(u_n,km/vec3(13.,13.,11.),max(0.,lod-1.7)); float hi=.5, mi=.5;
-  if(fine){ hi=textureLod(u_n,(km+vec3(n.b,n.r,n.a)*1.3)/vec3(4.1,4.1,3.7),lod).g; if(lod<2.5) mi=mix(textureLod(u_n,(km.yzx+vec3(n.a,n.b,n.r)*.5)/1.37,lod+1.6).g,.5,smoothstep(1.2,2.5,lod)); }
+  /* below the base, or an envelope so thin that even the strongest noise leaves nothing of it */
+  if(s<=.004||km.z<u_base-.8) return 0.;
+  float ice=icy(km.z); if(ice<=0.&&s<.23) return 0.; vec4 n=textureLod(u_n,km/vec3(13.,13.,11.),max(0.,lod-1.7)); float hi=.5, mi=.5, k=smoothstep(.12,.5,s);
+  /* The fine billows shift e by no more than this. They do not matter in solid cloud, in clear gaps, or in the ice sheet, which has none */
+  bool look=fine; if(fine){ if(ice>=1.) look=s>.8; else if(ice<=0.){ float e0=(1.-n.r)*.8-.06, e1=e0+.12+.4*(1.-.35*s); if(s-mix(max(e0,.46),e0,k)+.1<=0.) return 0.; look=!(km.z>u_base+1.&&s-mix(max(e1,.46),e1,k)+.1>=.126); } }
+  if(look){ hi=textureLod(u_n,(km+vec3(n.b,n.r,n.a)*1.3)/vec3(4.1,4.1,3.7),lod).g; if(lod<2.5) mi=mix(textureLod(u_n,(km.yzx+vec3(n.a,n.b,n.r)*.5)/1.37,lod+1.6).g,.5,smoothstep(1.2,2.5,lod)); }
   float b=smoothstep(u_base-.2,u_base+.35,km.z+(n.r-.5)*.9+(hi-.5)*.25);
-  float e=(1.-n.r)*.8+(1.-hi)*.4*(1.-.35*s)+(.5-mi)*.1, d=s-mix(max(e,.46),e,smoothstep(.12,.5,s))+.1, body=clamp(d*8.,0.,1.);
+  float e=(1.-n.r)*.8+(1.-hi)*.4*(1.-.35*s)+(.5-mi)*.1, d=s-mix(max(e,.46),e,k)+.1, body=clamp(d*8.,0.,1.);
   /* Ice aloft: no billows, a smooth sheet that thins out into streaks at its rim */
   if(ice>0.){ vec3 w=vec3(km.x*.8+km.y*.6+(n.b-.5)*3.,(km.y*.8-km.x*.6)*.2,km.z*.55); float fib=textureLod(u_n,w.yxz/vec3(2.6,14.,9.),max(0.,lod-.5)).b*.55+textureLod(u_n,w.yxz/vec3(1.1,6.,4.),lod).r*.45;
     float rim=1.-smoothstep(.2,.8,s), sheet=clamp((s-.06-(.62-fib)*mix(.25,1.5,rim)-(1.-n.r)*.12)*1.5,0.,1.); sheet*=mix(.5,.06,rim); body=mix(body,sheet,ice*(1.-.5*smoothstep(.8,1.,s))); }

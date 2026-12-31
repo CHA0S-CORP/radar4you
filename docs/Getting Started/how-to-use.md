@@ -30,7 +30,7 @@ Not sure what something means? Click any symbol on the map, or any word with a d
 <Callout icon="fa-lightbulb" theme="okay">
 ### New to radar?
 
-Press **Learn**. It teaches you to read each kind of radar picture with real storms. The main part takes about 15 minutes.
+Press **Learn**. It teaches you to read each kind of radar picture with real storms. The main part takes about 30 minutes.
 </Callout>
 
 ## Move around

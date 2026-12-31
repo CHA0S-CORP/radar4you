@@ -26,13 +26,13 @@ A link opens a radar directly: `/#KTLX` is live, `/#KTLX-201305202021` is archiv
 - **Loop totals**: hail swaths, rotation tracks and rain totals over the loop, with the time covered and any gaps. Estimates from one radar.
 - **Radar wind**: wind with height from the radar's own velocity, with helicity and shear where the levels allow it. Experimental: wind arrows where two radars cross at a good angle.
 - **Storm signatures** (off at first): ZDR arcs, ZDR columns, hail spikes and weak echo vaults near storms, each with what was measured.
-- **Storms**: cell detection and tracking, hail, rotation and debris markers, trends, 60-minute projection.
+- **Storms**: cell detection and tracking, hail, rotation and debris markers, trends, 45-minute projection.
 - **Arrival times and alerts**: when rain and storms should reach your location and saved markers, with an honest range, and optional browser notifications for warnings, rain, lightning, hail, wind, rotation and debris. Only while the page is open. `src/alerts` holds the logic.
 - **Warnings when the page is closed** (optional, off by default): the server can send official warnings through the browser's push service. It stores a map square about 3 miles wide for the place you choose, until you turn it off or a message finds that the browser is gone. If the operator switches it off, people can still delete what is stored. Best effort: never rely on it for safety. Setup is at the top of `server/push.mjs`.
 - **Warnings**: live from the National Weather Service API and historical, sorted by danger, with what to do first and the original text one click away.
 - **Context**: storm reports, soundings for any point (hourly model, or the nearest balloon) with hodograph, placefiles, `.pal` color tables, markers, measuring.
 - **Your location** (optional): opens the nearest radar and follows you. It needs https or localhost. A radar you picked yourself is never replaced.
-- **Tutorial**: how to read each radar product, with loops of real storms, questions answered on a real map, and a practice storm. The core takes about 15 minutes.
+- **Tutorial**: how to read each radar product, with loops of real storms, questions answered on a real map, and a practice storm. The core takes about 30 minutes.
 - **Help for newcomers**: every map symbol can be clicked, and terms with a dotted underline explain themselves.
 - **Export**: PNG, and GIF or video of the map or the 3D view (MP4 where the browser can, otherwise WebM), with a sounding if you like.
 - **Chase mode**: large storm distances, closest approach and warnings, for a passenger. Straight-line estimates, worked out on the device.

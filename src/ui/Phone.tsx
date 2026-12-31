@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { loadMore, open, retryFailed, shownFrame, currentFrame, step, useApp, viewTime } from '../state';
+import { clockTime, loadMore, open, retryFailed, step, useApp, viewTime } from '../state';
 import { toggleLocation } from '../location';
 import { stations } from '../data/archive';
 import { VERSION } from '../version';
@@ -13,10 +13,10 @@ import { hm, when, zone, day } from '../time';
 const set = useApp.setState, pop = (p: 'site' | 'when' | 'more' | null) => useUi.setState({ pop: p });
 /** Which radar and what time. Both open a sheet. */
 export function PhoneTop() {
-  const st = useApp((s) => s.station), live = useApp((s) => s.mode === 'live'), auto = useApp((s) => !s.home && !!s.me), t = useApp(viewTime), start = useApp((s) => shownFrame(s)?.info?.time ?? currentFrame(s)?.time), at = useUi((s) => s.pop), name = stations.find((s) => s.id === st)?.name;
+  const st = useApp((s) => s.station), live = useApp((s) => s.mode === 'live'), auto = useApp((s) => !s.home && !!s.me), t = useApp(viewTime), start = useApp(clockTime), drill = useApp((s) => s.drill), at = useUi((s) => s.pop), name = stations.find((s) => s.id === st)?.name;
   return <header className="top phone-top">
     <button className="site" aria-expanded={at === 'site'} aria-haspopup="dialog" onClick={() => pop('site')}><b>{st}</b><span>{name}{auto && <small>Nearest to you</small>}</span><Icon n="down" /></button>
-    <button className="cr-btn when" aria-expanded={at === 'when'} aria-haspopup="dialog" onClick={() => pop('when')}><Icon n="date" /><span>{live ? 'Today' : day(start ?? t)}</span></button>
+    <button className="cr-btn when" aria-expanded={at === 'when'} aria-haspopup="dialog" onClick={() => pop('when')}><Icon n="date" /><span>{live ? 'Today' : drill ? 'Practice' : day(start ?? t)}</span></button>
     {at === 'site' && <Sites done={() => pop(null)} />}{at === 'when' && <When done={() => pop(null)} />}
   </header>;
 }
@@ -47,7 +47,7 @@ export function Menu({ done }: { done: () => void }) {
 }
 /** One thumb-sized track for every scan: slide along it, or tap. The bars show the strongest storm in each scan. */
 export function PhoneTime() {
-  const frames = useApp((s) => s.frames), index = useApp((s) => s.index), playing = useApp((s) => s.playing), live = useApp((s) => s.mode === 'live'), cell = useApp((s) => s.cell), now = useApp((s) => s.now), older = useApp((s) => s.older), t = useApp(viewTime), start = useApp((s) => shownFrame(s)?.info?.time ?? currentFrame(s)?.time), m = useUi((s) => s.metric), n = frames.length, f = frames[index];
+  const frames = useApp((s) => s.frames), index = useApp((s) => s.index), playing = useApp((s) => s.playing), live = useApp((s) => s.mode === 'live'), cell = useApp((s) => s.cell), now = useApp((s) => s.now), older = useApp((s) => s.older), t = useApp(viewTime), start = useApp(clockTime), m = useUi((s) => s.metric), n = frames.length, f = frames[index];
   const age = Math.max(0, Math.round((now - t) / 60000)), newest = live && index >= n - 1, ago = !start ? '' : live ? (age < 1 ? 'just now' : age < 60 ? `${age} min ago` : `${Math.round(age / 60)} hr ago`) : `${index + 1} of ${n}`, late = useRef(0);
   // Landing on a scan that failed asks for it again, once the thumb has settled
   useEffect(() => { clearTimeout(late.current); if (f?.state === 'failed' && !playing) late.current = setTimeout(() => retryFailed(f.id), 500) as unknown as number; return () => clearTimeout(late.current); }, [f?.id, f?.state, playing]);

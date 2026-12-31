@@ -37,8 +37,8 @@ function turn(el: number, num: number, t: number, moms: string[], first: boolean
   return out;
 }
 const join = (...a: Uint8Array[]) => { const r = new Uint8Array(a.reduce((s, x) => s + x.length, 0)); let k = 0; for (const x of a) { r.set(x, k); k += x.length; } return r; }, head = () => { const h = new Uint8Array(24); h.set([65, 82, 50, 86]); return h; };
-export const turns = (t: number, tilts: number, gates = 1400) => Array.from({ length: tilts * 2 }, (_, i) => turn(0.5 + (i >> 1), i + 1, t + i * 15000, i & 1 ? ['REF', 'VEL'] : ['REF'], i === 0, i === tilts * 2 - 1, gates));
-export const volume = (t: number, tilts = 4) => join(head(), ...turns(t, tilts));
+export const turns = (t: number, tilts: number, gates = 1400, echo = ['REF']) => Array.from({ length: tilts * 2 }, (_, i) => turn(0.5 + (i >> 1), i + 1, t + i * 15000, i & 1 ? ['REF', 'VEL'] : echo, i === 0, i === tilts * 2 - 1, gates));
+export const volume = (t: number, tilts = 4, gates = 1400, echo = ['REF']) => join(head(), ...turns(t, tilts, gates, echo));
 export const place = { lat: 35.3, lon: -97.2, alt: 380 };
 
 const L2 = 'https://unidata-nexrad-level2.s3.amazonaws.com', LIVE = 'https://unidata-nexrad-level2-chunks.s3.amazonaws.com', stamp = (t: number) => new Date(t).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');

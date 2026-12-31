@@ -36,7 +36,7 @@ export const isLoop = (id: ProductId): id is 'HSWATH' | 'RSWATH' | 'RAIN' => id 
 /** Values are names, not amounts: never averaged, smoothed or measured along a scale. */
 export const isLabel = (id: ProductId) => id === 'HCA';
 /** Would give the answer away in the practice storm. */
-export const givesAway = (id: ProductId) => isLoop(id) || isLabel(id);
+export const givesAway = (id: ProductId) => isLoop(id) || isLabel(id) || id === 'MEHS' || id === 'POSH';
 const NEEDS: Partial<Record<ProductId, string>> = { HCA: 'RHO', KDP: 'PHI', PHI: 'PHI', RHO: 'RHO', ZDR: 'ZDR' };
 /** False when this scan is known not to hold a product, as with scans from before dual polarization. */
 export const collected = (tilts: { fields: string[] }[] | undefined, id: ProductId) => !tilts || !NEEDS[id] || tilts.some((t) => t.fields.includes(NEEDS[id]!));

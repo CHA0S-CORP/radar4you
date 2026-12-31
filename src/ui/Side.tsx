@@ -1,3 +1,4 @@
+import { aimAt } from '../aim';
 import { Grip } from './Grip';
 import { setShareLocation, useAgent } from '../agent';
 import { autoRadar, startLocation, stopLocation } from '../location';
@@ -28,20 +29,20 @@ export function Side() {
   const lost = useApp((s) => (lookingBack(s) && s.past ? s.past.state : s.hazardState) === 'failed'), tab = useApp((s) => s.tab), count = useApp((s) => hazardsShown(s).filter((h) => h.kind === 'tornado' && inEffect(h, hazardTime(s))).length);
   const Body = tab && { storms: Storms, warnings: Warnings, alerts: Alerts, environment: Environment, layers: Layers, colors: Colors }[tab];
   const last = useRef<NonNullable<typeof tab>>('storms'); if (tab) last.current = tab;
-  const phone = useCompact(), rail = useApp((s) => s.rail), name = TABS.find(([k]) => k === tab)?.[1] ?? '', drill = useApp((s) => s.drill), body = Body && <><div className="body">{drill && tab === 'warnings' ? <><header><h2>{name}</h2></header><p className="pad dim">Hidden during the practice storm. Finding the danger is your job.</p></> : <Body />}</div>{!phone && <Grip of="side" name="Width of the panel" />}</>;
+  const phone = useCompact(), rail = useApp((s) => s.rail), name = TABS.find(([k]) => k === tab)?.[1] ?? '', drill = useApp((s) => s.drill), body = Body && <><div className="body" key={tab /* each panel opens at its top */}>{drill && tab === 'warnings' ? <><header><h2>{name}</h2></header><p className="pad dim">Hidden during the practice storm. Finding the danger is your job.</p></> : <Body />}</div>{!phone && <Grip of="side" name="Width of the panel" />}</>;
   return <aside className="side" aria-label="Panels">{body && (phone ? <Sheet key={tab} label={name} onClose={() => set({ tab: null })}>{body}</Sheet> : body)}
     <nav className="tabs" aria-label="Panels">{phone && <button data-tip={drill ? undefined : 'products'} aria-pressed={rail} onClick={() => set({ rail: !rail })}><Icon n="radar" />Products</button>}{TABS.map(([k, t]) => <button key={k} aria-pressed={tab === k} onClick={() => set({ tab: tab === k ? null : k })}><Icon n={k} />{t}{k === 'warnings' && !drill && (count > 0 ? <em aria-label={`${count} tornado warnings`}>{count}</em> : lost && <em aria-label="Warnings could not be loaded">!</em>)}</button>)}{!phone && <button className="fold" title={tab ? 'Hide this panel' : 'Show the last panel'} aria-expanded={!!tab} onClick={() => set({ tab: tab ? null : last.current })}><Icon n={tab ? 'later' : 'earlier'} />{tab ? 'Hide' : 'Show'}</button>}</nav></aside>;
 }
 const IN = 25.4;
 function Storms() {
-  const cells = useApp((s) => stormFrame(s)?.cells), id = useApp((s) => s.cell), mi = useApp((s) => s.imperial), loading = useApp((s) => s.frames.some((f) => f.state === 'loading' || f.state === 'queued')), [sort, setSort] = useState<'vrot' | 'mehs' | 'vil' | 'top'>('vil');
+  const cells = useApp((s) => stormFrame(s)?.cells), id = useApp((s) => s.cell), mi = useApp((s) => s.imperial), loading = useApp((s) => s.frames.some((f) => f.state === 'loading' || f.state === 'queued' || (f.state === 'ready' && !f.full && !f.live))), [sort, setSort] = useState<'vrot' | 'mehs' | 'vil' | 'top'>('vil');
   const list = useMemo(() => [...(cells ?? [])].sort((a, b) => b[sort] - a[sort]), [cells, sort]), c = cells?.find((x) => x.id === id);
   const head = (k: typeof sort, t: string, u: string) => <th aria-sort={sort === k ? 'descending' : undefined}><button className="cr-btn quiet sorter" data-on={sort === k || undefined} title={`Sort by ${t.toLowerCase()} (${u})`} onClick={() => setSort(k)}>{t}</button></th>;
   return <><header><h2><Term k="storms">Storms</Term></h2><span className="dim">{cells ? `${cells.length} found` : ''}</span></header>
     {c && <CellCard c={c} />}
     {!cells?.length ? <p className="pad dim">{cells ? 'No storms above 42 dBZ within 200 km of this radar.' : loading ? 'Storms appear once a full scan has loaded.' : 'No complete scan at this time.'}</p> :
       <table className="cr-table"><thead><tr><th>ID</th>{head('vrot', 'Spin', 'kt')}{head('mehs', 'Hail', 'in')}{head('vil', 'VIL', 'kg/m²')}{head('top', 'Top', mi ? 'kft' : 'km')}</tr></thead><tbody>{list.map((x, i) => <tr key={x.id ?? i} aria-current={x.id === id || undefined} onClick={() => { set({ cell: x.id }); go(x.lat, x.lon); }}>
-        <td><button className="rowname" aria-label={`Storm ${x.id}`} aria-pressed={x.id === id}>{x.id}</button></td><td>{x.vrot ? <span className={x.vrot > 23 ? 'cr-hot max' : x.vrot > 15 ? 'cr-hot' : ''}>{(x.vrot * 1.944).toFixed(0)}</span> : '–'}</td><td>{x.mehs > 5 ? <span className={x.mehs > 50 ? 'cr-hot max' : x.mehs > 25 ? 'cr-hot' : ''}>{(x.mehs / IN).toFixed(2)}</span> : '–'}</td><td>{x.vil.toFixed(0)}</td><td>{(mi ? x.top * 3.281 : x.top).toFixed(0)}</td></tr>)}</tbody></table>}</>;
+        <td><button className="rowname" aria-label={`Storm ${x.id}`} aria-pressed={x.id === id}>{x.id}</button></td><td>{x.vrot ? <span className={x.vrot > 23 ? 'cr-hot max' : x.vrot > 15 ? 'cr-hot' : ''}>{(x.vrot * 1.944).toFixed(0)}</span> : '–'}</td><td>{x.mehs > 5 && !useApp.getState().drill ? <span className={x.mehs > 50 ? 'cr-hot max' : x.mehs > 25 ? 'cr-hot' : ''}>{(x.mehs / IN).toFixed(2)}</span> : '–'}</td><td>{x.vil.toFixed(0)}</td><td>{(mi ? x.top * 3.281 : x.top).toFixed(0)}</td></tr>)}</tbody></table>}</>;
 }
 function CellCard({ c }: { c: Cell }) {
   const mi = useApp((s) => s.imperial), frames = useApp((s) => s.frames), hist = useMemo(() => trackOf(useApp.getState(), c.id), [frames, c.id]), m = c.u !== undefined ? uvMotion(c.u, c.v!) : null;
@@ -50,10 +51,10 @@ function CellCard({ c }: { c: Cell }) {
     <div style={{ display: 'flex', justifyContent: 'space-between' }}><h2>Storm {c.id}</h2><IconButton n="close" label="Deselect storm" quiet onClick={() => set({ cell: null })} /></div>
     {c.debris && !useApp.getState().drill && <p><span className="cr-hot max">Possible tornado debris</span> Low correlation inside strong echo, on top of the rotation.</p>}
     <StormReach c={c} />
-    {trend('Rotation', 'spin', (x) => x.vrot * 1.944, 'kt')}{trend('Hail', 'MEHS', (x) => x.mehs / IN, 'in', 2)}{trend('VIL', 'VIL', (x) => x.vil, 'kg/m²')}{trend('Echo top', 'ET', (x) => (mi ? x.top * 3.281 : x.top), mi ? 'kft' : 'km')}
-    <p className="dim">{c.dbz.toFixed(0)} dBZ peak at {mi ? `${(c.dbzHt * 3.281).toFixed(0)} kft` : `${c.dbzHt.toFixed(1)} km`}. {m ? `Moving from ${m.dir}° at ${m.kt} kt.` : 'Motion needs two scans.'} Severe hail odds {c.posh.toFixed(0)}%.</p>
-    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button className="cr-btn" onClick={() => set({ volume: { at: c.rot > 0.7 ? [c.rotLat, c.rotLon] : [c.lat, c.lon], half: 45 } })}>View in 3D</button>
-      <button className="cr-btn" onClick={() => { const a: [number, number] = c.rot > 0.7 ? [c.rotLat, c.rotLon] : [c.lat, c.lon], g = c.u ? Math.atan2(c.u, c.v!) : 1, k = 25 / 111, q = Math.cos((a[0] * Math.PI) / 180); set({ section: [[a[0] - k * Math.cos(g), a[1] - (k * Math.sin(g)) / q], [a[0] + k * Math.cos(g), a[1] + (k * Math.sin(g)) / q]] }); }}>Slice it</button>
+    {trend('Rotation', 'spin', (x) => x.vrot * 1.944, 'kt')}{!useApp.getState().drill && trend('Hail', 'MEHS', (x) => x.mehs / IN, 'in', 2)}{trend('VIL', 'VIL', (x) => x.vil, 'kg/m²')}{trend('Echo top', 'ET', (x) => (mi ? x.top * 3.281 : x.top), mi ? 'kft' : 'km')}
+    <p className="dim">{c.dbz.toFixed(0)} dBZ peak at {mi ? `${(c.dbzHt * 3.281).toFixed(0)} kft` : `${c.dbzHt.toFixed(1)} km`}. {m ? `Moving from ${m.dir}° at ${m.kt} kt.` : 'Motion needs two scans.'}{!useApp.getState().drill && ` Severe hail odds ${c.posh.toFixed(0)}%.`}</p>
+    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button className="cr-btn" onClick={() => set({ volume: { at: aimAt(c), half: 45 } })}>View in 3D</button>
+      <button className="cr-btn" onClick={() => { const a = aimAt(c), g = c.u ? Math.atan2(c.u, c.v!) : 1, k = 25 / 111, q = Math.cos((a[0] * Math.PI) / 180); set({ section: [[a[0] - k * Math.cos(g), a[1] - (k * Math.sin(g)) / q], [a[0] + k * Math.cos(g), a[1] + (k * Math.sin(g)) / q]] }); }}>Slice it</button>
       {m && <button className="cr-btn" onClick={() => set({ motion: { ...m, auto: false } })}>Use its motion</button>}</div></div>;
 }
 function Environment() {
@@ -87,7 +88,7 @@ function Agent() {
 }
 function Layers() {
   const s = useApp(), [url, setUrl] = useState(''), file = useRef<HTMLInputElement>(null);
-  return <><header><h2>Layers</h2></header><div className="pad">{LAYERS.map(([k, t, h]) => <Switch key={k} on={s.layers[k]} set={(v) => setLayer(k, v)} hint={h && words(h)}>{t}</Switch>)}<MoreLayers /></div>
+  return <><header><h2>Layers</h2></header><div className="pad">{LAYERS.map(([k, t, h]) => <Switch key={k} on={s.layers[k]} set={(v) => setLayer(k, v)} hint={h && words(h)}>{t}</Switch>)}{(s.drill || s.lesson) && <p className="dim">Warnings and storm reports stay hidden while you practice.</p>}<MoreLayers /></div>
     <header><h2>Location</h2></header><div className="pad"><Switch on={s.chase || s.locating} set={(v) => (v ? startLocation() : stopLocation())} hint="Your position on the map, updated as you drive">Live location</Switch><Switch on={!s.home} set={(v) => (v ? autoRadar() : set({ home: s.station }))} hint={s.home ? `Off, staying on ${s.home}` : 'Changes radar as you travel, in live mode'}>Nearest radar automatically</Switch></div>
     <Agent /><header><h2>Radar image</h2></header><div className="pad"><Switch on={s.smooth} set={(smooth) => set({ smooth })} hint="Blend between gates. Off shows the data as measured.">Smoothing</Switch><Switch on={s.imperial} set={(imperial) => set({ imperial })} hint="Miles and thousands of feet">Imperial units</Switch><Switch on={useApp.getState().utc} set={(utc) => set({ utc })} hint="Off shows your local time">Times in UTC</Switch><label>Opacity<input className="cr-range" type="range" min={0.2} max={1} step={0.05} value={s.opacity} onChange={(e) => set({ opacity: +e.target.value })} /></label></div>
     <header><h2><Term k="placefiles">Placefiles</Term></h2><button className="cr-btn" onClick={() => file.current!.click()}>Open file</button></header><input hidden type="file" ref={file} accept=".txt,.php,.pf" onChange={async (e) => { const f = e.target.files?.[0]; if (f) addPlaceText(f.name, await f.text()); e.target.value = ''; }} />

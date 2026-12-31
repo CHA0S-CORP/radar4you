@@ -51,7 +51,7 @@ export function decodeLink(hash: unknown, now = Date.now()): Link | null {
   if (/^#learn\b/.test(hash)) return { learn: true };
   // Some apps write the commas as %2C when a link passes through them
   let h = hash; if (h.includes('%')) { try { h = decodeURIComponent(h); } catch { return null; } }
-  const [base, version, ...parts] = h.split('/'), m = /^#([A-Z]{4})(?:-(\d{12}))?$/.exec(base); if (!m || !stationById(m[1])) return null;
+  const [base, version, ...parts] = h.split('/'), m = /^#([A-Z]{4})(?:-(\d{12}))?$/.exec(base.toUpperCase()); if (!m || !stationById(m[1])) return null;
   const out: View = { station: m[1], mode: 'live' };
   if (m[2]) { const t = readStamp(m[2], now); if (t === null) return null; out.mode = 'archive'; out.until = t; }
   if (version !== 'v1') return out;

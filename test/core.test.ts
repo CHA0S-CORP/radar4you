@@ -16,6 +16,12 @@ describe('bzip2', () => {
   it.each([['runs', new Uint8Array(1_200_000).fill(7)], ['mixed', Uint8Array.from({ length: 300_000 }, (_, i) => (i * i * 31 + (i >> 5)) & 255)], ['tiny', new Uint8Array([1, 2, 3])]])('round-trips %s', (_n, d) => {
     const out = bunzip2(bz(d)); expect(out.length).toBe(d.length); expect(Buffer.compare(out, d)).toBe(0);
   });
+  it('reads long and short codes, and several blocks one after another', () => {
+    // Each value half as common as the one before gives codes of every length up to the longest
+    const skew = new Uint8Array(1_500_000); let x = 1; for (let i = 0; i < skew.length; i++) { x = (Math.imul(x, 1103515245) + 12345) >>> 0; skew[i] = Math.min(255, Math.clz32(x) * 9 + ((x >>> 3) % (x % 40 ? 2 : 9))); }
+    for (const d of [skew, skew.subarray(0, 70_000), new Uint8Array(0)]) expect(Buffer.compare(bunzip2(bz(d)), d)).toBe(0);
+    const c = bz(skew.subarray(0, 3000)); for (let n = c.length - 12; n > 4; n -= 7) expect(() => bunzip2(c.subarray(0, n)), `${n}`).toThrow(); expect(bunzip2(c).length).toBe(3000);
+  });
   it('rejects truncated data', () => { const c = bz(Uint8Array.from({ length: 5000 }, (_, i) => (i * 7919) & 255)); expect(() => bunzip2(c.subarray(0, c.length >> 1))).toThrow(); });
 });
 describe('geometry', () => {

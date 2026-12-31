@@ -40,7 +40,7 @@ interface State {
   frames: Frame[]; index: number; playing: boolean; fps: number; status: string; problem: string | null;
   panes: Pane[]; layout: 1 | 2 | 4; active: number; linkTilt: boolean;
   smooth: boolean; opacity: number; motion: { dir: number; kt: number; auto: boolean }; palettes: Record<ProductId, Palette>;
-  tool: Tool; section: [LL, LL] | null; measure: [LL, LL] | null; volume: { at: LL; half: number } | null; /** The 3D box moves along with a storm. */ boxFollows: boolean; /** That storm, how far from it the box middle is (km east and north), and whether it is gone from the scan on screen. */ boxStorm: { id: string; off: [number, number]; gone: boolean } | null; /** Look for signs of an updraft for the 3D views. */ updrafts: boolean; markers: { at: LL; name: string }[]; me: LL | null; gps: { acc: number; heading: number | null; speed: number | null; t: number } | null; /** Location is on and updating. */ chase: boolean; follow: boolean; locating: boolean; /** Location was offered once. */ asked: boolean; /** Radar the person chose. Null picks the nearest one. */ home: string | null; /** Opened from an address that names a radar. */ linked: boolean;
+  tool: Tool; section: [LL, LL] | null; measure: [LL, LL] | null; volume: { at: LL; half: number } | null; /** Scans whose part inside the 3D box is kept, with what was in them. 3D can play these after the rest had to leave memory. */ pieces: ReadonlyMap<string, VolumeInfo>; /** The 3D box moves along with a storm. */ boxFollows: boolean; /** That storm, how far from it the box middle is (km east and north), and whether it is gone from the scan on screen. */ boxStorm: { id: string; off: [number, number]; gone: boolean } | null; /** Look for signs of an updraft for the 3D views. */ updrafts: boolean; markers: { at: LL; name: string }[]; me: LL | null; gps: { acc: number; heading: number | null; speed: number | null; t: number } | null; /** Location is on and updating. */ chase: boolean; follow: boolean; locating: boolean; /** Location was offered once. */ asked: boolean; /** Radar the person chose. Null picks the nearest one. */ home: string | null; /** Opened from an address that names a radar. */ linked: boolean;
   cursor: LL | null; cell: string | null; hazard: string | null;
   layers: Layer; hazards: Hazard[]; /** 'ok' only when the list is known for the time on screen. Anything else must never read as "no warnings". */ hazardState: 'loading' | 'ok' | 'failed'; /** When live warnings last arrived. */ hazardsAt: number; hazardGaps: string[]; /** Live, with an older scan on screen: the warnings of that time. `hazards` stays the list of right now, which the alerts use. */ past: { t: number; list: Hazard[]; state: 'loading' | 'ok' | 'failed'; gaps: string[] } | null; reports: Report[]; sounding: Sounding | null; soundingError: string | null; envRev: number; places: PlaceSource[];
   /** The Sounding panel uses wind measured by the radar. */ radarWind: boolean; vad: VadProfile | null; /** The scan `vad` was measured in. */ vadOf: string; vadBusy: boolean; /** Wind arrows from two radars, for the scan on screen. `base` is the height of the radar, km. */ dual: { grid: DualGrid; partner: string; base: number } | null; dualNote: string; dualHeight: number;
@@ -63,7 +63,7 @@ export const useApp = create<State>(() => ({
   panes: keepIf('panes', (v) => Array.isArray(v) && v.length === 4 && v.every((p) => p.product in DEFAULTS && Number.isFinite(p.el)), PANES),
   layout: keepIf('layout', (v) => [1, 2, 4].includes(v), 1), active: 0, linkTilt: keepIf('linkTilt', bool, true), smooth: keepIf('smooth', bool, false), opacity: keepIf('opacity', within(0.2, 1), 1),
   motion: { ...DEFAULT_MOTION, auto: true }, palettes: { ...DEFAULTS, ...Object.fromEntries(Object.entries(keepIf('palettes', (v) => !!v && typeof v === 'object', {}) as Record<string, any>).filter(([k, v]) => k in DEFAULTS && validPalette(v))) },
-  tool: 'pan', section: null, measure: null, volume: null, boxFollows: keepIf('boxFollows', bool, false), boxStorm: null, updrafts: keepIf('updrafts', bool, true), markers: keepIf('markers', (v) => Array.isArray(v) && v.every((m) => point(m?.at) && typeof m.name === 'string'), []), me: null, gps: null, chase: keepIf('chase', bool, false), follow: false, locating: false, asked: keepIf('asked', bool, false), home: keepIf('home', site, null), linked: false, cursor: null, cell: null, hazard: null,
+  tool: 'pan', section: null, measure: null, volume: null, pieces: new Map(), boxFollows: keepIf('boxFollows', bool, false), boxStorm: null, updrafts: keepIf('updrafts', bool, true), markers: keepIf('markers', (v) => Array.isArray(v) && v.every((m) => point(m?.at) && typeof m.name === 'string'), []), me: null, gps: null, chase: keepIf('chase', bool, false), follow: false, locating: false, asked: keepIf('asked', bool, false), home: keepIf('home', site, null), linked: false, cursor: null, cell: null, hazard: null,
   layers: { hazards: true, cells: true, tracks: true, reports: false, rings: false, crosshair: true, placefiles: true, national: true, lightning: true, sites: true, signatures: false, satellite: false, outlook: false, discussions: false, obs: false, ...keepIf('layers', (v) => !!v && typeof v === 'object' && Object.values(v).every(bool), {}) },
   radarWind: false, vad: null, vadOf: '', vadBusy: false, dual: null, dualNote: '', dualHeight: 0,
   outlook: null, outlookDay: 1, outlookKind: 'risk', discussions: [], spcNote: '', obs: [], obsNote: '',
@@ -98,14 +98,25 @@ engineEvents.died = (more) => {
   gridCache.clear(); set((s) => ({ frames: s.frames.map((f) => (f.state === 'failed' ? f : { ...f, state: f.url ? 'queued' as const : 'loading' as const, full: false, got: 0 })) }));
   void loadSounding(); void fill();
 };
-engineEvents.head = (info) => { const f = get().frames.find((x) => x.id === info.id); if (f && !f.full && f.state !== 'ready') { patch(info.id, { state: 'ready', info, rev: f.rev + 1 }); set({ status: '' }); } };
+/** Only the echo of a scan is here so far. It counts as not loaded yet for everything but the maps that show echo. */
+const early = (f: Frame) => !!f.info?.early;
+engineEvents.head = (info) => {
+  const s = get(), f = s.frames.find((x) => x.id === info.id); if (info.early && (s.lesson || s.drill || s.panes.slice(0, s.layout).some((p) => product(p.product).group === 'Wind'))) return;
+  if (f && !f.full && (f.state !== 'ready' || early(f))) { patch(info.id, { state: 'ready', info, rev: f.rev + 1 }); set({ status: '' }); }
+};
 /** Switch radar because the person asked for it. It stays chosen until they go back to automatic. */
 export const chooseRadar = (station: string) => { const shut = stationById(station)?.kind === 'X'; if (!shut) set({ home: station }); return open({ station }).then(() => closedNote(station)); };
 const closedNote = (id: string) => { if (stationById(id)?.kind === 'X' && get().mode === 'live') set({ problem: `${id} has closed, so it has no live scans. Choose Archive to see its past storms.` }); };
 export const siteOf = (id: string) => { const s = stationById(id); return { lat: s?.lat ?? 35.33, lon: s?.lon ?? -97.28, alt: s?.alt ?? 300 }; };
 export const currentFrame = (s = get()) => s.frames[s.index];
+/** A live scan that has begun but has no finished sweep yet. The map still shows the one before. */
+const bare = (f?: Frame) => !!f?.live && f.info?.tilts?.length === 0;
 /** Newest frame at or before the playhead that can actually be drawn. */
-export const shownFrame = (s: State): Frame | undefined => { for (let i = s.index; i >= 0; i--) if (s.frames[i]?.info) return s.frames[i].state === 'ready' ? s.frames[i] : undefined; return undefined; };
+export const shownFrame = (s: State): Frame | undefined => { for (let i = s.index; i >= 0; i--) if (s.frames[i]?.info && !(i && bare(s.frames[i]))) return s.frames[i].state === 'ready' ? s.frames[i] : undefined; return undefined; };
+/** Time for the clock: the scan on the map, or the chosen one while it is still on its way. */
+export const clockTime = (s: State): number | undefined => { const f = currentFrame(s); return f && !f.live && !f.info ? f.time : shownFrame(s)?.info?.time ?? f?.time; };
+/** Can this scan be drawn on every map as they are set, and in 3D and the slice when they are open? One with only its lowest tilt has no higher tilts, no whole storm products and no 3D yet. */
+export const drawable = (s: Pick<State, 'panes' | 'layout' | 'volume' | 'section'> & Partial<Pick<State, 'pieces'>>, f: Frame) => f.state === 'ready' && (!!f.live || !f.info?.partial || ((!s.volume || !!s.pieces?.has(f.id)) && !s.section && s.panes.slice(0, s.layout).every((p) => isLoop(p.product) || (!isColumn(p.product) && f.info!.tilts.some((t) => Math.abs(t.el - p.el) <= 0.3)))));
 /** The scan the storm markers belong to. A live scan has no storms until it is finished, so the one before it stands in, with its own times. */
 export const stormFrame = (s: State): Frame | undefined => { const f = shownFrame(s), b = s.frames[s.index - 1]; return f?.cells ? f : b?.cells && b.info ? b : undefined; };
 
@@ -172,9 +183,11 @@ export function retryFailed(id?: string) {
   set((s) => ({ frames: s.frames.map((f) => (f.state === 'failed' && (!id || f.id === id) ? { ...f, state: 'queued' as const, error: undefined } : f)) })); void fill();
 }
 let filling = 0, busy = 0;
+/** Scans are still on their way. */
+export const loading = () => busy > 0;
 export async function fill(token = session) {
   const mine = ++filling, ok = () => token === session && mine === filling, dist = (i: number) => Math.abs(i - centre());
-  const priorities = () => { const c = centre(), d = get().frames.map((f, i) => [f, Math.abs(i - c)] as const); tell(engine.prioritise?.(Object.fromEntries(d.map(([f, n]) => [f.id, n === 0 ? (f.state === 'ready' ? 3 : 0) : f.state === 'ready' ? 20 + n : 1 + n / 100])), Object.fromEntries(d.map(([f, n]) => [f.id, n])))); };
+  const priorities = () => { const c = centre(), d = get().frames.map((f, i) => [f, Math.abs(i - c)] as const); tell(engine.prioritise?.(Object.fromEntries(d.map(([f, n]) => [f.id, n === 0 ? (f.state === 'ready' && !early(f) ? 3 : 0) : f.state === 'ready' && !early(f) ? 20 + n : 1 + n / 100])), Object.fromEntries(d.map(([f, n]) => [f.id, n])))); };
   busy++; try {
   priorities();
   const wave = async (lanes: number, want: 'head' | 'full', pick: (f: Frame, away: number) => boolean) => {
@@ -189,9 +202,9 @@ export async function fill(token = session) {
         try {
           const info = await engine.open(f.id, f.url!, siteOf(s.station), f.size ?? 0, want, 'VEL', dist(i) === 0 ? (had ? 3 : 0) : want === 'head' ? 1 + dist(i) / 100 : 20 + dist(i));
           if (token !== session) return;
-          if (info.partial) { const c = get().frames.find((x) => x.id === f.id); if (c && c.state !== 'ready') patch(f.id, { state: 'ready', info, rev: c.rev + 1 }); }
+          if (info.partial) { const c = get().frames.find((x) => x.id === f.id); if (c && (c.state !== 'ready' || early(c))) patch(f.id, { state: 'ready', info, rev: c.rev + 1 }); }
           else if (!get().frames.find((x) => x.id === f.id)?.full) await ready(token, f.id, info);
-        } catch (e) { if (token === session && String(e).indexOf('stopped') < 0) { if (get().frames.find((x) => x.id === f.id)?.state === 'ready') later.set(f.id, Date.now() + 10000); else patch(f.id, { state: 'failed', error: /Failed to fetch|NetworkError|Load failed/.test(String(e)) ? 'The radar archive could not be reached.' : (e as Error).message }); } }
+        } catch (e) { if (token === session && String(e).indexOf('stopped') < 0) { if (get().frames.find((x) => x.id === f.id)?.state === 'ready') later.set(f.id, Date.now() + 10000); else patch(f.id, { state: 'failed', error: /Failed to fetch|NetworkError|Load failed/.test(String(e)) ? navigator.onLine === false ? 'You are offline.' : 'The radar archive could not be reached.' : (e as Error).message }); } }
       }
     }));
   };
@@ -199,7 +212,7 @@ export async function fill(token = session) {
   const lite = get().lesson === 'head';
   // On a phone line four scans at once would keep the first map of a lesson question waiting for all of them
   if (SMALL && get().lesson) await wave(1, 'head', (f, d) => !d && !f.full && f.state !== 'ready' && f.state !== 'failed');
-  await Promise.all([wave(1, lite ? 'head' : 'full', (f, d) => !d && !f.full && (!lite || f.state !== 'ready')), wave(4, 'head', (f, d) => d > 0 && (f.state === 'queued' || f.state === 'loading'))]);
+  await Promise.all([wave(1, lite ? 'head' : 'full', (f, d) => !d && !f.full && (!lite || f.state !== 'ready')), wave(4, 'head', (f, d) => d > 0 && (f.state === 'queued' || f.state === 'loading' || early(f)))]);
   if (!ok()) return;
   if (lite) { set({ status: '' }); return; }
   priorities();
@@ -472,7 +485,7 @@ function track() {
   set((s) => ({ frames: s.frames.map((f) => (cells.has(f.id) ? { ...f, cells: cells.get(f.id) } : f)) }));
 }
 /** The newest whole scan at the playhead, for the 3D views and slices: a partial one would leave the top of the storm missing. */
-export const volumeFrame = (s: State): Frame | null | undefined => { const f = shownFrame(s); if (!f?.info?.partial) return f; for (let k = s.frames.indexOf(f) - 1; k >= 0; k--) { const g = s.frames[k]; if (g.state === 'ready' && g.info && !g.info.partial) return f.time - g.time < APART ? g : null; } return null; };
+export const volumeFrame = (s: State, /** Take a scan of which only the part in the 3D box is left. */ pieces = false): Frame | null | undefined => { const f = shownFrame(s); if (!f?.info?.partial || (pieces && s.pieces.has(f.id))) return f; for (let k = s.frames.indexOf(f) - 1; k >= 0; k--) { const g = s.frames[k]; if (g.state === 'ready' && g.info && !g.info.partial) return f.time - g.time < APART ? g : null; } return null; };
 /** A storm drawn from a scan this much older than the map is another picture, not a stand-in. */
 export const APART = 15 * 60000;
 let ours = false;
@@ -620,7 +633,7 @@ function applyView(v: View) {
 }
 /** A link pasted into, or edited in, the address bar of an open page. */
 function followHash() { if (/^#learn\b/.test(location.hash)) { set({ learn: true }); return; } if (get().learn) return; // the tutorial closes first, then asks again
-  const h = readHash(location.hash); if (h) { set({ linked: true, follow: false }); void open({ station: h.station, mode: h.mode, ...(h.until !== undefined && { until: h.until }) }).then(() => closedNote(h.station)); applyView(h); } else { const was = location.hash; writeHash(); set({ problem: `${was} is not a radar address. It should look like #KTLX, or #KTLX-201305202021 for a time in the past.` }); } }
+  const h = readHash(location.hash); if (h) { set({ linked: true, follow: false }); void open({ station: h.station, mode: h.mode, ...(h.until !== undefined && { until: h.until }) }).then(() => closedNote(h.station)); applyView(h); } else { const was = location.hash; writeHash(); if (was.length > 1) set({ problem: `${was} is not a radar address. It should look like #KTLX, or #KTLX-201305202021 for a time in the past.` }); } }
 
 /** Load what is missing around the playhead. While a loop plays, only scans that left memory are fetched. */
 let refill = 0;
@@ -649,7 +662,7 @@ export function boot() {
     const s = get();
     if (s.playing && t - last > 1000 / s.fps) {
       last = t; const n = s.frames.length;
-      if (s.index >= n - 1 && dwell++ < 3) { /* hold on the newest frame */ } else { dwell = 0; /* 3D needs whole scans. Where one is not in yet it keeps the last picture, with its time, and the maps go on */ const fit = (f: Frame) => f.state === 'ready'; let i = (s.index + 1) % n; for (let k = 0; k < n && !fit(s.frames[i]); k++) i = (i + 1) % n; set({ index: i }); }
+      if (s.index >= n - 1 && dwell++ < 3) { /* hold on the newest frame */ } else { dwell = 0; /* The loop runs through the scans that every open view can draw, and takes in the others as they arrive. Otherwise 3D would stand still on an old scan while the maps go on */ const whole = s.frames.some((f) => drawable(s, f)), fit = (f: Frame) => (whole ? drawable(s, f) : f.state === 'ready'); let i = (s.index + 1) % n; for (let k = 0; k < n && !fit(s.frames[i]); k++) i = (i + 1) % n; set({ index: i }); }
     }
     requestAnimationFrame(loop);
   };

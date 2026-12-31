@@ -72,7 +72,7 @@ const checks: Check[] = [
 ];
 
 export const ADVANCED: Lesson = { id: 'advanced', title: 'Advanced practice storm', covers: [], extra: true, drill: true, seconds: 600, steps: [
-  { title: 'When the clues disagree', text: 'It is 7:09 pm in Kansas on April 29, 2022. The maps show the same moments on your own clock. This storm is over, and we know what happened. This time the radar is less clear. Some storms look terrible and do nothing. Some look plain and do damage.',
+  { title: 'When the clues disagree', text: 'It is 7:09 pm in Kansas, on a day in spring. The maps show the same moments on your own clock. This storm is over, and we know what happened. This time the radar is less clear. Some storms look terrible and do nothing. Some look plain and do damage.',
     list: ['Say how sure you are. “Not certain” can be the right answer.', 'Work out why two maps disagree.', 'Know what this radar cannot see.', 'Find a small tornado that is easy to miss.'],
     means: 'After each answer you see what an expert would check next, and what really happened.', fools: 'Practice only. In real weather, follow official warnings, even when the radar looks unclear to you.' },
 ], checks };

@@ -46,5 +46,5 @@ export interface CellScan {
 export interface VolumeInfo {
   id: string; vcp: number; time: number; end: number; site: Volume['site'];
   tilts: { el: number; passes: number; times: number[]; fields: Moment[] }[];
-  partial: boolean;
+  partial: boolean; /** The echo of the lowest tilt is here, its wind is still on the way. */ early?: boolean;
 }

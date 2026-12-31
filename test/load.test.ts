@@ -14,6 +14,16 @@ test('a paused scan keeps what was on its way, and resumes to the same volume', 
   expect((await api.open('a', U, place, f.length, 'head', 'VEL', 1)).partial).toBe(true); await wait(60); const first = net.bytes; expect(first).toBeLessThan(f.length); expect(disk.get(U)!.length).toBe(first);
   const a = await api.open('a', U, place, f.length, 'full', 'VEL', 1); expect(net.bytes).toBe(f.length); expect(a.tilts).toEqual((await api.loadBytes('b', f, place)).tilts); expect(same(disk.get(U), f)).toBe(true);
 });
+test('the scan on screen is offered with its echo first, and again with its wind', async () => {
+  const f = volume(NOW, 6, 1800, ['REF', 'ZDR', 'RHO']); files.set(U, f); net.delay = 5; const { api, on } = await engine(), heads: any[] = []; on.event = (d) => { if (d.head) heads.push(d.head); };
+  const a = await api.open('a', U, place, f.length, 'full', 'VEL', 0); expect(heads.map((h) => !!h.early)).toEqual([true, false]); expect(a.early).toBeUndefined(); expect(a.tilts.length).toBe(6); expect(net.bytes).toBe(f.length);
+  heads.length = 0; disk.clear(); files.set(U + 2, f); await api.open('b', U + 2, place, f.length, 'full', 'VEL', 1.02); expect(heads.map((h) => !!h.early)).toEqual([false]);
+});
+test('a nearby radar of which only the echo is wanted is read no further than that', async () => {
+  await engine(); const n = await import('../src/engine/net'), S = 640 * 1024, b = new Uint8Array(S * 8); files.set(U, b); let got = 0, most = 0; for await (const p of n.download(U, b.length, 0, { p: 4 }, undefined, () => got >= S * 3, () => S * 3, () => true)) { got += p.length; most = net.bytes; } expect(got).toBe(S * 3); expect(most).toBe(S * 3);
+  // When more turns out to be needed it still arrives, part by part
+  net.bytes = got = 0; files.set(U + 2, b); for await (const p of n.download(U + 2, b.length, 0, { p: 4 }, undefined, () => got >= S * 5, () => S * 3, () => true)) got += p.length; expect(got).toBe(S * 5); expect(net.bytes).toBe(S * 5);
+});
 test('without a disk cache nothing is downloaded twice', async () => {
   net.disk = false; const f = volume(NOW, 6); files.set(U, f); const { api } = await engine(); await api.open('a', U, place, f.length, 'head', 'VEL', 1); await wait(50);
   const a = await api.open('a', U, place, f.length, 'full', 'VEL', 1); expect(a.tilts.length).toBe(6); expect(net.bytes).toBe(f.length);
@@ -63,6 +73,11 @@ test('a worker that dies rejects its calls and is started again', async () => {
   vi.useFakeTimers(); made[1].onerror!({}); await run(11000); expect(made.length).toBe(3); made[2].onerror!({}); made[3].onerror!({}); expect(died).toEqual([true, true, true, false]); await expect(c.hi()).rejects.toThrow('Reload');
 });
 
+test('an early scan shows on echo maps only, and is not taken for loaded', async () => {
+  const a = await app(), f = (o: object) => ({ id: 'x', time: NOW, url: U, state: 'loading', got: 0, total: 1, rev: 0, ...o }), info = { id: 'x', time: NOW, end: NOW, tilts: [], partial: true }, pane = (product: string) => ({ product, el: 0.5, pass: -1 });
+  a.set({ frames: [f({})], index: 0, layout: 1, panes: [pane('SRV')] } as never); a.events.head({ ...info, early: true }); expect(a.get().frames[0].state).toBe('loading');
+  a.set({ panes: [pane('REF')] } as never); a.events.head({ ...info, early: true }); expect(a.get().frames[0]).toMatchObject({ state: 'ready', rev: 1 }); a.events.head({ ...info, end: NOW + 1 }); expect(a.get().frames[0]).toMatchObject({ rev: 2, info: { end: NOW + 1 } }); a.events.head(info); expect(a.get().frames[0].rev).toBe(2);
+});
 test('when memory runs out every scan keeps its low tilt', async () => {
   const a = await app(), v = volume(NOW); for (let i = 0; i < 40; i++) archive(NOW - i * 5 * MIN, v); await a.api.limit(190e6);
   await a.st.open({ station: 'KTLX', mode: 'archive', until: NOW, count: 40 }); for (const index of [0, 20]) { a.set({ index }); await a.st.fill(); await wait(300); }

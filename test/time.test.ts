@@ -16,3 +16,7 @@ it('goes to a date field and back without moving, in both', () => {
   for (const utc of [false, true]) { setUtc(utc); for (const t of [SUMMER, WINTER]) expect(fromField(toField(t))).toBe(t); } setUtc(false); expect(toField(SUMMER)).toBe('2013-05-20T20:05');
 });
 it('says nothing odd for a time that is not one', () => { expect(hm(NaN)).toBe(''); expect(zone(NaN)).toBe('UTC'); });
+it('asks the browser for each minute once, and again when the zone of the computer changes', () => {
+  const ask = vi.spyOn(Date.prototype, 'toLocaleTimeString'), t = Date.UTC(2020, 2, 3, 4, 5); const a = when(t); expect(when(t + 59999)).toBe(a); expect(ask).toHaveBeenCalledTimes(2); expect(when(t + 60000)).not.toBe(a);
+  const was = process.env.TZ; process.env.TZ = 'America/Denver'; expect(when(t)).toMatch(/^9:05\sPM MST$/); process.env.TZ = was; expect(when(t)).toBe(a); ask.mockRestore();
+});

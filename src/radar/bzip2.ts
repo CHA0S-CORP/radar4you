@@ -16,6 +16,11 @@ function crc(d: Uint8Array, a: number, b: number): number {
   return ~c >>> 0;
 }
 
+/** Codes up to this long are looked up in one step. Longer ones are rare. */
+const FAST = 10;
+/** Working memory for one block, kept between records: a fresh one each time costs 3.6 MB of clearing. */
+let work = new Uint32Array(0);
+
 /** Minimal, fast bzip2 decompressor. NEXRAD LDM records are small independent bzip2 streams. */
 export function bunzip2(src: Uint8Array, sizeHint = src.length * 8): Uint8Array {
   let pos = 0, bitBuf = 0, bitCnt = 0;
@@ -38,7 +43,7 @@ export function bunzip2(src: Uint8Array, sizeHint = src.length * 8): Uint8Array 
   if (bits(24) !== 0x425a68) throw new Error('bzip2: bad signature');
   const level = bits(8) - 48;
   if (level < 1 || level > 9) throw new Error('bzip2: bad block size');
-  const tt = new Uint32Array(level * 100000);
+  const size = level * 100000; if (work.length < size) work = new Uint32Array(size); const tt = work.subarray(0, size);
 
   for (;;) {
     const hi = bits(24), lo = bits(24);
@@ -63,7 +68,7 @@ export function bunzip2(src: Uint8Array, sizeHint = src.length * 8): Uint8Array 
       const v = mtfSel[j]; mtfSel.splice(j, 1); mtfSel.unshift(v); sel[i] = v;
     }
 
-    const tables: { limit: Int32Array; base: Int32Array; perm: Uint16Array; min: number }[] = [];
+    const tables: { limit: Int32Array; base: Int32Array; perm: Uint16Array; quick: Uint16Array; long: number }[] = [];
     for (let g = 0; g < nGroups; g++) {
       const len = new Uint8Array(alpha);
       let l = bits(5), min = 32, max = 0;
@@ -84,23 +89,29 @@ export function bunzip2(src: Uint8Array, sizeHint = src.length * 8): Uint8Array 
         limit[k] = code - 1;
         code <<= 1;
       }
-      tables.push({ limit, base, perm, min });
+      // For every possible next FAST bits: the symbol they start with and how many of them it took. 0 means longer than that
+      const quick = new Uint16Array(1 << FAST);
+      for (let k = min; k <= Math.min(max, FAST); k++) for (let c = limit[k] - count[k] + 1; c <= limit[k]; c++) quick.fill((perm[c + base[k]] << 4) | k, c << (FAST - k), (c + 1) << (FAST - k));
+      tables.push({ limit, base, perm, quick, long: Math.max(FAST + 1, min) });
     }
 
     const mtf = new Uint8Array(256);
     for (let i = 0; i < 256; i++) mtf[i] = i;
     const counts = new Int32Array(256), eob = nSym + 1;
     let n = 0, run = 0, runBit = 1, gi = 0, left = 0, t = tables[0];
+    // Up to 32 bits at a time. Past the end come zeros, and that is an error once they are used
+    let bb = bitBuf & ((1 << bitCnt) - 1), bc = bitCnt;
     for (;;) {
       if (left === 0) { if (gi >= nSel) throw new Error('bzip2: ran out of selectors'); t = tables[sel[gi++]]; left = 50; }
       left--;
-      let k = t.min, code = bits(k);
-      while (code > t.limit[k]) {
-        if (++k > 20) throw new Error('bzip2: bad code');
-        if (bitCnt === 0) { bitBuf = src[pos++]; bitCnt = 8; }
-        code = (code << 1) | ((bitBuf >> --bitCnt) & 1);
+      while (bc <= 24) { bb = (bb << 8) | (pos < src.length ? src[pos] : 0); pos++; bc += 8; }
+      let s: number; const q = t.quick[(bb >>> (bc - FAST)) & ((1 << FAST) - 1)];
+      if (q) { bc -= q & 15; s = q >> 4; }
+      else {
+        let k = t.long, code = (bb >>> (bc - k)) & ((1 << k) - 1);
+        while (code > t.limit[k]) { if (++k > 20) throw new Error('bzip2: bad code'); code = (bb >>> (bc - k)) & ((1 << k) - 1); }
+        bc -= k; s = t.perm[code + t.base[k]];
       }
-      const s = t.perm[code + t.base[k]];
       if (s < 2) { run += runBit << s; runBit <<= 1; if (run > tt.length) throw new Error('bzip2: block overflow'); continue; }
       if (run) {
         const b = sym[mtf[0]];
@@ -110,12 +121,19 @@ export function bunzip2(src: Uint8Array, sizeHint = src.length * 8): Uint8Array 
         n += run; run = 0; runBit = 1;
       }
       if (s === eob) break;
+      if (pos - (bc >> 3) > src.length) throw new Error('bzip2: unexpected end of data');
       const j = s - 1, m = mtf[j];
-      mtf.copyWithin(1, 0, j); mtf[0] = m;
+      if (j < 24) for (let i = j; i > 0; i--) mtf[i] = mtf[i - 1]; else mtf.copyWithin(1, 0, j);
+      mtf[0] = m;
       const b = sym[m];
       if (n >= tt.length) throw new Error('bzip2: block overflow');
       counts[b]++; tt[n++] = b;
     }
+
+    // Hand whole unread bytes back
+    const back = bc >> 3; pos -= back; bb >>>= back * 8; bc &= 7;
+    if (pos > src.length) throw new Error('bzip2: unexpected end of data');
+    bitCnt = bc; bitBuf = bb;
 
     if (origPtr >= n) throw new Error('bzip2: bad block');
     let sum = 0;

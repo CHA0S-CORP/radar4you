@@ -89,3 +89,6 @@ dialog.building { position: fixed; inset: auto auto calc(var(--time-h) + 12px) 1
 .grip.x { left: 0; top: 0; bottom: 0; width: 9px; cursor: col-resize; } .grip.y { left: 0; right: 0; top: 0; height: 9px; cursor: row-resize; } .grip.x::after { left: 2px; top: calc(50% - 20px); width: 3px; height: 40px; } .grip.y::after { top: 2px; left: calc(50% - 20px); height: 3px; width: 40px; } .grip.left { left: calc(var(--left, 50%) - 4px); } .grip.top { top: calc(var(--top, 50%) - 4px); }
 .stage.big .panes { position: absolute; inset: 0; visibility: hidden; } .stage.big.vol { grid-template-columns: minmax(0, 1fr); } .stage.big.sec:not(.vol) { grid-template-rows: minmax(0, 1fr); } .stage.big .grip:not(.sec), .stage.big:not(.vol) .grip { display: none; }
 @media (max-width: 1100px) { .stage.vol { grid-template-columns: minmax(0, 1fr) var(--wide, 50%); } }
+/* With 3D or the slice open, the note about the wind arrows keeps to the map's side */
+.stage:is(.vol, .sec) .dualbar { right: auto; left: 12px; } .vol3 .ready { font-size: 13px; white-space: nowrap; }
+@container (max-width: 760px) { .vol3 .ready { display: none; } }
